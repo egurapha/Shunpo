@@ -18,7 +18,7 @@ If you frequently need to use commands like `cd`, `pushd`, or `popd`, Shunpo is 
 
 Requirements
 ----
-- Bash 3.2+, Zsh (Zsh is supported but requires Bash3.2+).
+- Bash 3.2+, Zsh (Zsh is supported but requires Bash 3.2+).
 - [fzf](https://github.com/junegunn/fzf) (Optional).
 
 Installation
