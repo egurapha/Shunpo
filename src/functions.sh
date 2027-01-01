@@ -4,12 +4,17 @@
 SHUNPO_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/shunpo"
 SHUNPO_CONFIG_FILE="$SHUNPO_CONFIG_DIR/config"
 
+SHUNPO_TTY_STATE=""
+
 # Menu defaults (can be overridden in config).
-SHUNPO_SELECTION_KEYS="0123456789"
 SHUNPO_ASCII_HEADERS=0
+SHUNPO_FZF_PATH=""
 
 # Load and validate user configuration.
 function shunpo_load_config() {
+    local default_keys="asdfghjkl;"
+    SHUNPO_SELECTION_KEYS="$default_keys"
+    SHUNPO_KEY_ERROR=""
     if [ -f "$SHUNPO_CONFIG_FILE" ]; then
         local user_keys
         # Source the config to get SHUNPO_SELECTION_KEYS
@@ -18,25 +23,28 @@ function shunpo_load_config() {
 
         # Validate: exactly 10 characters
         if [ ${#user_keys} -ne 10 ]; then
+            SHUNPO_KEY_ERROR="expected 10 keys"
             printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Warning: SHUNPO_SELECTION_KEYS must be exactly 10 characters. Using defaults.${SHUNPO_RESET}"
-            SHUNPO_SELECTION_KEYS="0123456789"
+            SHUNPO_SELECTION_KEYS="$default_keys"
             return
         fi
 
         # Validate: no reserved keys (n, p, b)
         if [[ $user_keys == *n* ]] || [[ $user_keys == *p* ]] || [[ $user_keys == *b* ]]; then
+            SHUNPO_KEY_ERROR="reserved key"
             printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Warning: SHUNPO_SELECTION_KEYS cannot contain 'n', 'p', or 'b'. Using defaults.${SHUNPO_RESET}"
-            SHUNPO_SELECTION_KEYS="0123456789"
+            SHUNPO_SELECTION_KEYS="$default_keys"
             return
         fi
 
         # Validate: no duplicate characters
-        local seen=""
+        local seen="" i
         for ((i = 0; i < ${#user_keys}; i++)); do
             local char="${user_keys:i:1}"
             if [[ $seen == *"$char"* ]]; then
+                SHUNPO_KEY_ERROR="duplicate keys"
                 printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Warning: SHUNPO_SELECTION_KEYS cannot contain duplicates. Using defaults.${SHUNPO_RESET}"
-                SHUNPO_SELECTION_KEYS="0123456789"
+                SHUNPO_SELECTION_KEYS="$default_keys"
                 return
             fi
             seen+="$char"
@@ -48,7 +56,7 @@ function shunpo_load_config() {
 
 # Get the index (0-9) for a given key, or return 1 if not found.
 function shunpo_get_key_index() {
-    local key="$1"
+    local key="$1" i
     for ((i = 0; i < ${#SHUNPO_SELECTION_KEYS}; i++)); do
         if [[ ${SHUNPO_SELECTION_KEYS:i:1} == "$key" ]]; then
             echo "$i"
@@ -62,20 +70,33 @@ function shunpo_get_key_index() {
 shunpo_load_config
 
 # Default Bookmarks Path.
-SHUNPO_BOOKMARKS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/shunpo/"
-if [ ! -d "$SHUNPO_BOOKMARKS_DIR" ]; then
-    mkdir -p "$SHUNPO_BOOKMARKS_DIR"
-fi
-
+SHUNPO_BOOKMARKS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/shunpo"
 SHUNPO_BOOKMARKS_FILE="$SHUNPO_BOOKMARKS_DIR/.shunpo_bookmarks"
 
-function shunpo_print_header() {
-    local charset="${LC_ALL:-${LC_CTYPE:-${LANG:-}}}"
-    local label="<$1>"
-    if [[ $SHUNPO_ASCII_HEADERS != 1 && ${TERM:-dumb} != dumb && $charset =~ [Uu][Tt][Ff]-?8 ]]; then
-        label="«$1»"
+# Serialize only writes. Never hold a lock while waiting for a menu selection.
+# mkdir is atomic on both macOS and Linux, including systems without flock.
+function shunpo_lock_bookmarks() {
+    SHUNPO_BOOKMARK_LOCK="$SHUNPO_BOOKMARKS_FILE.lock"
+    if ! mkdir -m 700 "$SHUNPO_BOOKMARK_LOCK" 2>/dev/null; then
+        printf 'Shunpo: cannot lock bookmarks. Retry or check %s\n' "$SHUNPO_BOOKMARK_LOCK" >&2
+        return 1
     fi
-    printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_CYAN}Shunpo $label${SHUNPO_RESET}"
+    trap 'rm -f "$SHUNPO_BOOKMARK_LOCK/updated"; rmdir "$SHUNPO_BOOKMARK_LOCK"' EXIT
+}
+
+function shunpo_utf8_headers() {
+    local charset="${LC_ALL:-${LC_CTYPE:-${LANG:-}}}"
+    [[ $SHUNPO_ASCII_HEADERS != 1 && ${TERM:-dumb} != dumb && $charset =~ [Uu][Tt][Ff]-?8 ]]
+}
+
+function shunpo_print_header() {
+    local title="${1:-Shunpo}"
+    local label="<$title>"
+    if shunpo_utf8_headers; then
+        label="«${title}»"
+    fi
+    [[ -n ${1:-} ]] && label="Shunpo $label"
+    printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_CYAN}${label}${SHUNPO_RESET}"
 }
 
 # Format only the display copy. Jump and Dive rows show just one directory.
@@ -104,242 +125,383 @@ function shunpo_print_item() {
     printf '\n'
 }
 
-# Function to display bookmarks with pagination.
+function shunpo_check_fzf() {
+    if [[ -z $SHUNPO_FZF_PATH ]]; then
+        printf 'Shunpo: fzf search is disabled. Run "shunpo fzf" to enable it.\n' >&2
+        return 1
+    fi
+    if [[ $SHUNPO_FZF_PATH != /* || ! -f $SHUNPO_FZF_PATH || ! -x $SHUNPO_FZF_PATH ]]; then
+        printf 'Shunpo: cannot run fzf at %s. Run "shunpo fzf --path" to configure it.\n' "$SHUNPO_FZF_PATH" >&2
+        return 1
+    fi
+}
+
+# fzf only ranks the supplied paths. Shunpo owns the terminal and keyboard.
+function shunpo_filter_paths() {
+    local query="$1" mode="$2" options=()
+    shift 2
+    # Match directory names without losing the full path returned by fzf.
+    [[ $mode == leaf ]] && options=(--delimiter=/ --nth=-1)
+    printf '%s\n' "$@" | FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' \
+        "$SHUNPO_FZF_PATH" --filter="$query" -i "${options[@]}"
+}
+
 function shunpo_interact_bookmarks() {
-    local bookmarks=()
-    local total_bookmarks
-    local current_page=0
-    local max_per_page=10
-    local last_page
-    local start_index
-    local end_index
-    local padding_lines
-
-    tput civis
-
-    # Read bookmarks into an array.
-    while IFS= read -r bookmark; do
+    local bookmarks=() bookmark i key_index
+    unset shunpo_selected_dir shunpo_selected_bookmark_index
+    while IFS= read -r bookmark || [[ -n $bookmark ]]; do
         bookmarks+=("$bookmark")
     done <"$SHUNPO_BOOKMARKS_FILE"
 
-    # Check that bookmarks file is not empty.
-    total_bookmarks=${#bookmarks[@]}
-    if [ "$total_bookmarks" -eq 0 ]; then
+    if [[ ${#bookmarks[@]} -eq 0 ]]; then
         printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}No Bookmarks Found.${SHUNPO_RESET}"
-        return 0
-    fi
-
-    # If a selection is specified, select it.
-    if [ -n "$2" ]; then
-        if ! [[ $2 =~ ^[0-9]+$ ]]; then
-            printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Invalid Bookmark Selection.${SHUNPO_RESET}"
-            return 1
-        else
-            if [[ $2 -lt $total_bookmarks ]]; then
-                shunpo_selected_dir="${bookmarks[$2]}"
-                tput cnorm
-                return 0
-            else
-                tput cnorm
-                return 2
-            fi
-        fi
-    fi
-
-    last_page=$(((total_bookmarks + max_per_page - 1) / max_per_page))
-
-    # Pagination loop.
-    while true; do
-        # Calculate the start and end indices for the current page.
-        start_index=$((current_page * max_per_page))
-        end_index=$((start_index + max_per_page))
-        if [ "$end_index" -gt "$total_bookmarks" ]; then
-            end_index=$total_bookmarks
-        fi
-
-        # Pad the bottom of the terminal to avoid erroneous printing.
-        if [ "$max_per_page" -lt "$total_bookmarks" ]; then
-            padding_lines=$max_per_page
-        else
-            padding_lines=$total_bookmarks
-        fi
-
-        if [ $last_page -gt 1 ]; then
-            padding_lines=$((padding_lines + 1)) # page numbers.
-        fi
-
-        padding_lines=$((padding_lines + 1)) # header.
-        shunpo_add_space $padding_lines
-
-        tput sc
-        shunpo_print_header "$1"
-
-        # Display bookmarks for the current page.
-        for ((i = start_index; i < end_index; i++)); do
-            shunpo_print_item "$((i - start_index))" "${bookmarks[i]}"
-        done
-
-        if [ $last_page -gt 1 ]; then
-            printf '%s\n' "${SHUNPO_CYAN}[$((current_page + 1)) / $((last_page))]${SHUNPO_RESET}"
-        fi
-
-        # Read input to select bookmarks and cycle through pages.
-        read -rsn1 input
-        if [[ $input == "n" ]]; then
-            if [ $((current_page + 1)) -le $((last_page - 1)) ]; then
-                current_page=$((current_page + 1))
-            fi
-            shunpo_clear_output
-
-        elif [[ $input == "p" ]]; then
-            if [ $((current_page - 1)) -ge 0 ]; then
-                current_page=$((current_page - 1))
-            fi
-            shunpo_clear_output
-
-        elif key_index=$(shunpo_get_key_index "$input"); then
-            # Process bookmark selection input.
-            shunpo_selected_bookmark_index=$((current_page * max_per_page + key_index))
-            if [[ $shunpo_selected_bookmark_index -lt $total_bookmarks ]]; then
-                shunpo_selected_dir="${bookmarks[$shunpo_selected_bookmark_index]}"
-                shunpo_clear_output
-                tput cnorm
-                return 0
-            else
-                shunpo_clear_output
-            fi
-        else
-            shunpo_clear_output
-            tput cnorm
-            return 0
-        fi
-    done
-    shunpo_clear_output
-    tput cnorm
-    return 0
-}
-
-function shunpo_jump_to_parent_dir() {
-    local current_dir=$(pwd)
-    local max_levels=128
-    local parent_dirs=()
-    local total_parents
-    local current_page=0
-    local max_per_page=10
-    local last_page
-    local start_index
-    local end_index
-    local padding_lines
-
-    tput civis
-
-    # Collect all parent directories.
-    while [ "$current_dir" != "/" ] && [ "${#parent_dirs[@]}" -lt "$max_levels" ]; do
-        parent_dirs+=("$current_dir")
-        current_dir=$(dirname "$current_dir")
-    done
-
-    parent_dirs+=("/") # Add root.
-
-    # Check if we are at the root.
-    if [[ ${#parent_dirs[@]} -eq 1 && ${parent_dirs[0]} == "/" ]]; then
-        printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}No Parent Directories.${SHUNPO_RESET}"
         return 1
     fi
 
-    total_parents=${#parent_dirs[@]}
-
-    # If a selection is specified, select it.
-    if [ -n "$1" ]; then
-        if ! [[ $1 =~ ^[0-9]+$ ]]; then
-            printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Invalid Parent Selection.${SHUNPO_RESET}"
+    if [[ ${2:-} == -f ]]; then
+        shunpo_check_fzf || return 1
+    elif [[ -n ${2:-} ]]; then
+        if ! key_index=$(shunpo_get_key_index "$2"); then
+            printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Invalid Bookmark Selection.${SHUNPO_RESET}"
             return 1
-        else
-            if [[ $1 -lt $total_parents ]]; then
-                cd "${parent_dirs[$1]}" || return 1
-                tput cnorm
-                printf '%s\n' "${SHUNPO_GREEN}${SHUNPO_BOLD}Changed to:${SHUNPO_RESET} ${parent_dirs[$1]}"
-                return 0
-            else
-                tput cnorm
-                return 2
-            fi
         fi
+        ((key_index < ${#bookmarks[@]})) || return 2
+        shunpo_selected_dir="${bookmarks[key_index]}"
+        shunpo_selected_bookmark_index=$key_index
+        return 0
     fi
 
-    last_page=$(((total_parents + max_per_page - 1) / max_per_page))
-
-    while true; do
-        # Calculate start and end indices for pagination.
-        start_index=$((current_page * max_per_page))
-        end_index=$((start_index + max_per_page))
-        if [ "$end_index" -gt "$total_parents" ]; then
-            end_index=$total_parents
-        fi
-
-        # Pad the bottom of the terminal to avoid erroneous printing.
-        if [ "$max_per_page" -lt "$total_parents" ]; then
-            padding_lines=$max_per_page
-        else
-            padding_lines=$total_parents
-        fi
-
-        if [ $last_page -gt 1 ]; then
-            padding_lines=$((padding_lines + 1)) # page numbers.
-        fi
-
-        padding_lines=$((padding_lines + 1)) # header.
-        shunpo_add_space $padding_lines
-
-        tput sc
-        shunpo_print_header Jump
-
-        # Display the current page of parent directories.
-        for ((i = start_index; i < end_index; i++)); do
-            shunpo_print_item "$((i - start_index))" "${parent_dirs[i]}" leaf
-        done
-
-        if [ $last_page -gt 1 ]; then
-            printf '%s\n' "${SHUNPO_CYAN}[$((current_page + 1)) / $last_page]${SHUNPO_RESET}"
-        fi
-
-        # Read and process user input.
-        read -rsn1 input
-        if [[ $input == "n" ]]; then
-            if [ $((current_page + 1)) -lt "$last_page" ]; then
-                current_page=$((current_page + 1))
-            fi
-            shunpo_clear_output
-
-        elif [[ $input == "p" ]]; then
-            if [ $((current_page - 1)) -ge 0 ]; then
-                current_page=$((current_page - 1))
-            fi
-            shunpo_clear_output
-
-        elif key_index=$(shunpo_get_key_index "$input"); then
-            selected_index=$((start_index + key_index))
-            if [[ $selected_index -ge 0 ]] && [[ $selected_index -lt $total_parents ]]; then
-                shunpo_clear_output
-                tput cnorm
-                cd "${parent_dirs[$selected_index]}" || return 1
-                printf '%s\n' "${SHUNPO_GREEN}${SHUNPO_BOLD}Changed to:${SHUNPO_RESET} ${parent_dirs[$selected_index]}"
-                return 0
-            fi
-            shunpo_clear_output
-        else
-            shunpo_clear_output
-            tput cnorm
+    # The menu sets selection in this scope without parsing terminal output.
+    local selection=''
+    shunpo_path_menu "$1" "${2:-}" "${bookmarks[@]}" || return 1
+    # A search rank is not a bookmark index. Validate against the original list.
+    for ((i = 0; i < ${#bookmarks[@]}; i++)); do
+        if [[ -n $selection && $selection == "${bookmarks[i]}" ]]; then
+            shunpo_selected_dir="$selection"
+            shunpo_selected_bookmark_index=$i
             return 0
         fi
     done
-    shunpo_clear_output
+    return 1
+}
+
+# fzf --filter gives us ranked paths without character positions. Approximate
+# the highlights on the visible rows only, leaving the original matches intact.
+function shunpo_format_search_results() {
+    local query="$1" selected="$2" mode="$3"
+    shift 3
+    printf '%s\n' "$@" | LC_ALL=C SHUNPO_QUERY="$query" awk \
+        -v selected="$selected" -v mode="$mode" -v bold="$SHUNPO_BOLD" -v white="$SHUNPO_WHITE" \
+        -v gray="$SHUNPO_GRAY" -v green="$SHUNPO_GREEN" -v reset="$SHUNPO_RESET" '
+        # Prefer contiguous text. For gaps, find the end, then work backwards
+        # so "prj" in "personal/Projects" marks the letters in "Projects".
+        function mark(text, word,    i, j, pos, n) {
+            n = length(word)
+            if (!n) return
+            pos = index(text, word)
+            if (pos) {
+                for (i = pos; i < pos + n; i++) hit[i] = 1
+                return
+            }
+            # Never insert a color escape inside a multi-byte character.
+            if (word ~ /[^ -~]/) return
+            j = 1
+            for (i = 1; i <= length(text) && j <= n; i++)
+                if (substr(text, i, 1) == substr(word, j, 1)) j++
+            if (j <= n) return
+            for (i--; n > 0; i--)
+                if (substr(text, i, 1) == substr(word, n, 1)) {
+                    hit[i] = 1
+                    n--
+                }
+        }
+        BEGIN {
+            home = ENVIRON["HOME"]
+            sub(/\/$/, "", home)
+            terms = split(tolower(ENVIRON["SHUNPO_QUERY"]), words, " ")
+        }
+        {
+            path = $0
+            if (home != "" && (index(path, home "/") == 1 || (path == home && mode != "leaf")))
+                path = "~" substr(path, length(home) + 1)
+            split("", hit)
+            text = tolower(path)
+            if (mode == "leaf") sub(/^.*\//, "", text)
+            offset = length(path) - length(text)
+            for (t = 1; t <= terms; t++) {
+                word = words[t]
+                if (word ~ /^!/ || word == "|") continue
+                sub(/^[\047^]/, "", word)
+                sub(/\$$/, "", word)
+                mark(text, word)
+            }
+            base = (NR == selected ? bold white : gray)
+            line = (NR == selected ? green ">>" reset " " : "   ") base
+            active = 0
+            for (i = 1; i <= length(path); i++) {
+                if (((i - offset) in hit) != active) {
+                    active = ((i - offset) in hit)
+                    line = line (active ? green : base)
+                }
+                line = line substr(path, i, 1)
+            }
+            print line reset
+        }'
+}
+
+# Bash 3.2 only accepts whole seconds for read -t. On a terminal, give the
+# rest of an escape sequence a short window to arrive, then read without
+# blocking. The subshell keeps the restore trap local to this read.
+function shunpo_read_escape_sequence() (
+    local state
+    state=$(stty -g) || return 1
+    trap 'stty "$state"' EXIT
+    stty -echo -icanon min 0 time 0 || return 1
+    sleep 0.02
+    dd bs=1 count=2 2>/dev/null
+)
+
+# Clear the menu before reporting an error so the diagnostic stays visible.
+function shunpo_search_paths() {
+    local redraw="$2" result=0
+    printf '%s' "$redraw"
+    shunpo_check_fzf || return 1
+    shunpo_search_loop "$@" || result=$?
+    printf '%s' "$redraw"
+    if ((result == 2)); then
+        printf 'Shunpo: fzf search failed. Run "shunpo fzf --path" to configure it.\n' >&2
+        return 1
+    fi
+    return "$result"
+}
+
+# Only Enter accepts a search result. Escape leaves the caller's selection empty.
+function shunpo_search_loop() {
+    local action="$1" redraw="$2" limit="$3" mode=path
+    shift 3
+    if [[ $action == Jump || $action == Dive ]]; then
+        mode=leaf
+    fi
+    local matches=("$@") query='' previous='' results candidate input rows sequence
+    local count=$# focus=0 start=0
+    local prompt restore_cursor show_cursor hide_cursor
+    restore_cursor=$(tput rc)
+    show_cursor=$(tput cnorm)
+    hide_cursor=$(tput civis)
+
+    while true; do
+        # Moving the selection doesn't need another fzf invocation.
+        if [[ $query != "$previous" ]]; then
+            previous="$query"
+            focus=0
+            start=0
+            if [[ -z $query ]]; then
+                matches=("$@")
+            elif results=$(shunpo_filter_paths "$query" "$mode" "$@"); then
+                matches=()
+                while IFS= read -r candidate; do
+                    [[ -n $candidate ]] && matches+=("$candidate")
+                done <<<"$results"
+            elif [[ $? -eq 1 ]]; then
+                matches=()
+            else
+                return 2
+            fi
+            count=${#matches[@]}
+        fi
+
+        # Scroll only when the selection moves outside the visible rows.
+        ((focus < start)) && start=$focus
+        ((focus >= start + limit)) && start=$((focus - limit + 1))
+        if ((count > 0)); then
+            rows=$(shunpo_format_search_results "$query" "$((focus - start + 1))" "$mode" "${matches[@]:start:limit}") || return 1
+        else
+            rows="${SHUNPO_GRAY}No matches${SHUNPO_RESET}"
+        fi
+        printf '%s' "$redraw"
+        shunpo_print_header "$action"
+        prompt="${SHUNPO_ORANGE}Search>${SHUNPO_RESET} $query"
+        printf '%s' "$prompt"
+        if ((count > 1)); then
+            printf '%s' "  ${SHUNPO_DIM}${SHUNPO_GRAY}tab to cycle${SHUNPO_RESET}"
+        fi
+        # Reprint the prompt from the saved menu origin so the terminal handles
+        # character widths and the cursor lands before the optional hint.
+        printf '\n%s%s\n%s%s' "$rows" "$restore_cursor" "$prompt" "$show_cursor"
+
+        shunpo_read_key || return 1
+        printf '%s' "$hide_cursor"
+        case "$input" in
+            $'\t')
+                ((count > 0)) && focus=$(((focus + 1) % count))
+                ;;
+            $'\033')
+                # Distinguish Escape from CSI and application-mode arrow keys.
+                if [[ ! -t 0 ]]; then
+                    IFS= read -rsn2 sequence || return 0
+                elif ((BASH_VERSINFO[0] < 4)); then
+                    sequence=$(shunpo_read_escape_sequence) || return 0
+                else
+                    IFS= read -rsn2 -t 0.02 sequence || return 0
+                fi
+                case "$sequence" in
+                    '[A' | OA) ((focus > 0)) && focus=$((focus - 1)) ;;
+                    '[B' | OB) ((focus + 1 < count)) && focus=$((focus + 1)) ;;
+                    '[Z') ((count > 0)) && focus=$(((focus + count - 1) % count)) ;;
+                    '['* | O*) continue ;;
+                    *) return 0 ;;
+                esac
+                ;;
+            '' | $'\r')
+                ((count > 0)) || continue
+                # Only select a path from the original menu.
+                for candidate in "$@"; do
+                    if [[ $candidate == "${matches[focus]}" ]]; then
+                        selection="$candidate"
+                        return 0
+                    fi
+                done
+                return 1
+                ;;
+            $'\177' | $'\b') query="${query%?}" ;;
+            $'\025') query='' ;;
+            [[:cntrl:]]) ;;
+            [[:upper:]]) query+="$(LC_ALL=C tr 'A-Z' 'a-z' <<<"$input")" ;;
+            *) query+="$input" ;;
+        esac
+    done
+}
+
+# Bash 3.2 reads one byte with read -n1, even in a UTF-8 locale. Complete
+# the character before classifying keys or handing a query to fzf.
+function shunpo_read_key() {
+    IFS= read -rsn1 input || return 1
+    if ((BASH_VERSINFO[0] < 4)) && [[ ${LC_ALL:-${LC_CTYPE:-${LANG:-}}} =~ [Uu][Tt][Ff]-?8 ]]; then
+        local LC_ALL=C size rest
+        case "$input" in
+            [$'\302'-$'\337']) size=1 ;;
+            [$'\340'-$'\357']) size=2 ;;
+            [$'\360'-$'\364']) size=3 ;;
+            *) return 0 ;;
+        esac
+        IFS= read -rsn"$size" rest || return 1
+        [[ ${#rest} == "$size" ]] || return 1
+        input+="$rest"
+    fi
+}
+
+# Read into the caller's local input. Ignore an inactive shortcut without
+# redrawing the menu or discarding a user-defined slash selection key.
+function shunpo_read_menu_key() {
+    while shunpo_read_key; do
+        if [[ $input != / || $SHUNPO_SELECTION_KEYS == */* ]] || shunpo_check_fzf 2>/dev/null; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+function shunpo_path_menu() {
+    local action="$1" search="${2:-}"
+    shift 2
+    local paths=("$@") i input key_index redraw result=0 mode=path
+    [[ $action == Jump ]] && mode=leaf
+    local page=0 per_page=10 pages start end count=$# padding=$#
+    pages=$(((count + per_page - 1) / per_page))
+
+    # Reserve room once for both the menu and the search prompt.
+    if ((padding > per_page)); then
+        padding=$((per_page + 1))
+    fi
+    if [[ $action != Bookmarks && -n $SHUNPO_FZF_PATH ]]; then
+        padding=$((padding + 1))
+    fi
+    tput civis
+    shunpo_add_space "$((padding + 1))"
+    tput sc
+    redraw=$(
+        tput rc
+        tput ed
+    )
+
+    while [[ -z $search ]]; do
+        start=$((page * per_page))
+        end=$((start + per_page))
+        ((end > count)) && end=$count
+        printf '%s' "$redraw"
+        shunpo_print_header "$action"
+        for ((i = start; i < end; i++)); do
+            shunpo_print_item "$((i - start))" "${paths[i]}" "$mode"
+        done
+        if ((pages > 1)); then
+            printf '%s\n' "${SHUNPO_CYAN}[$((page + 1)) / $pages]${SHUNPO_RESET}"
+        fi
+
+        shunpo_read_menu_key || break
+        if [[ $input == n ]]; then
+            ((page + 1 < pages)) && page=$((page + 1))
+        elif [[ $input == p ]]; then
+            ((page > 0)) && page=$((page - 1))
+        elif key_index=$(shunpo_get_key_index "$input"); then
+            if ((start + key_index < count)); then
+                selection="${paths[start + key_index]}"
+                break
+            fi
+        elif [[ $input == / && $action != Bookmarks ]]; then
+            search=/
+        else
+            break
+        fi
+    done
+    if [[ -n $search ]]; then
+        # Jump's first menu key is the current directory. Search only ancestors.
+        [[ $action == Jump ]] && shift
+        shunpo_search_paths "$action" "$redraw" "$per_page" "$@" || result=1
+    else
+        printf '%s' "$redraw"
+    fi
     tput cnorm
-    return 0
+    return "$result"
+}
+
+function shunpo_jump_to_parent_dir() {
+    local current_dir="$PWD" selection='' arg="${1:-}" key_index
+    local parent_dirs=()
+    if [[ $arg == -f ]]; then
+        shunpo_check_fzf || return 1
+    fi
+    if [[ $current_dir == *$'\n'* ]]; then
+        printf 'Shunpo: cannot browse a path containing a newline.\n' >&2
+        return 1
+    fi
+    if [[ $current_dir == / ]]; then
+        printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}No Parent Directories.${SHUNPO_RESET}"
+        return 1
+    fi
+    while [[ $current_dir != / && ${#parent_dirs[@]} -lt 128 ]]; do
+        parent_dirs+=("$current_dir")
+        current_dir="${current_dir%/*}"
+        current_dir="${current_dir:-/}"
+    done
+    parent_dirs+=("/")
+
+    if [[ -n $arg && $arg != -f ]]; then
+        key_index=$(shunpo_get_key_index "$arg") || return 2
+        ((key_index < ${#parent_dirs[@]})) || return 2
+        selection="${parent_dirs[key_index]}"
+    else
+        shunpo_path_menu Jump "$arg" "${parent_dirs[@]}" || return 1
+    fi
+    [[ -n $selection ]] || return 1
+    cd -- "$selection" || return 1
+    printf '%s\n' "${SHUNPO_GREEN}${SHUNPO_BOLD}Changed to:${SHUNPO_RESET} $selection"
 }
 
 function shunpo_jump_to_child_dir() {
-    local current_dir=$(pwd)
+    local current_dir="$PWD" selection='' search="${1:-}" input='' key_index selected_index i dir redraw
+    if [[ $search == -f ]]; then
+        shunpo_check_fzf || return 1
+    fi
     local max_per_page=10
     local current_page=0
     local last_page
@@ -348,10 +510,13 @@ function shunpo_jump_to_child_dir() {
     local child_dirs=()
     local cache_index
     local selected_path="$current_dir" # selected path gets updated in each iteration.
-    local start_dir=$(realpath "$current_dir")
+    if [[ $current_dir == *$'\n'* ]]; then
+        printf 'Shunpo: cannot browse a path containing a newline.\n' >&2
+        return 1
+    fi
     local is_start_dir=1
     local total_child_dirs
-    local padding_lines
+    local padding_lines displayed_path=""
 
     tput civis
 
@@ -371,85 +536,91 @@ function shunpo_jump_to_child_dir() {
     }
 
     while true; do
-        # Attempt to retrieve from cache.
-        if cache_index=$(shunpo_is_cached "$selected_path"); then
-            # Use cached value.
-            local IFS='|'
-            read -r -a child_dirs <<<"${cache_values[$cache_index]}"
-        else
-            # Bash 3.2 in POSIX mode cannot parse process substitution.
+        # Reuse the directory listing and cursor position when paging.
+        if [[ $displayed_path != "$selected_path" ]]; then
+            displayed_path="$selected_path"
+            # Keep cached paths newline-delimited, including literal pipes in names.
+            if ! cache_index=$(shunpo_is_cached "$selected_path"); then
+                cache_index=${#cache_keys[@]}
+                cache_keys+=("$selected_path")
+                # Follow a symlink used to enter the current directory, but not
+                # symlinks below it. Only single-line names fit the path list.
+                cache_values+=("$(find -H "$selected_path" -maxdepth 1 -mindepth 1 -type d ! -name $'*\n*' | sort)")
+            fi
             child_dirs=()
             while IFS= read -r dir; do
-                [[ -n $dir ]] || continue # An empty here-string still supplies a newline.
-                child_dirs+=("$dir")
-            done <<<"$(find "$selected_path" -maxdepth 1 -mindepth 1 -type d | sort)"
+                [[ -n $dir ]] && child_dirs+=("$dir")
+            done <<<"${cache_values[cache_index]}"
+            total_child_dirs=${#child_dirs[@]}
 
-            # Add to cache.
-            cache_keys+=("$selected_path")
-            cache_values+=("$(
-                IFS='|'
-                printf '%s\n' "${child_dirs[*]}"
-            )")
+            if ((total_child_dirs == 0 && is_start_dir)); then
+                printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}No Child Directories.${SHUNPO_RESET}"
+                tput cnorm
+                return 1
+            fi
+
+            last_page=$(((total_child_dirs + max_per_page - 1) / max_per_page))
+            padding_lines=$total_child_dirs
+            ((last_page > 1)) && padding_lines=$((max_per_page + 1))
+            ((padding_lines == 0)) && padding_lines=1
+            shunpo_add_space "$((padding_lines + 2))"
+            tput sc
         fi
-        total_child_dirs=${#child_dirs[@]}
 
-        # Determine index range to diplay.
+        # Determine the visible range.
         start_index=$((current_page * max_per_page))
         end_index=$((start_index + max_per_page))
         if [ "$end_index" -gt "$total_child_dirs" ]; then
             end_index=$total_child_dirs
         fi
 
-        last_page=$(((total_child_dirs + max_per_page - 1) / max_per_page))
+        if [[ $search != -f ]]; then
+            shunpo_print_header Dive
 
-        # Pad the bottom of the terminal to avoid erroneous printing.
-        if [ "$max_per_page" -lt "$total_child_dirs" ]; then
-            padding_lines=$max_per_page
-        else
-            padding_lines=$total_child_dirs
-        fi
-
-        if [ $last_page -gt 1 ]; then
-            padding_lines=$((padding_lines + 1)) # page numbers.
-        fi
-
-        padding_lines=$((padding_lines + 2)) # header and selected path.
-        shunpo_add_space $padding_lines
-
-        tput sc
-        shunpo_print_header Dive
-
-        # Print selected path and options.
-        printf 'Selected Path: '
-        shunpo_print_path "$selected_path"
-        if [[ $is_start_dir -eq 1 ]]; then
-            printf '%s' " ${SHUNPO_ORANGE}(Initial)${SHUNPO_RESET}"
-        fi
-        printf '\n'
-
-        if [[ $total_child_dirs -eq 0 ]]; then
+            # Print selected path and options.
+            printf 'Selected Path: '
+            shunpo_print_path "$selected_path"
             if [[ $is_start_dir -eq 1 ]]; then
-                shunpo_clear_output
+                printf '%s' " ${SHUNPO_ORANGE}(Initial)${SHUNPO_RESET}"
+            fi
+            printf '\n'
+
+            if ((total_child_dirs == 0)); then
                 printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}No Child Directories.${SHUNPO_RESET}"
+            else
+                # Print child directories.
+                for ((i = start_index; i < end_index; i++)); do
+                    shunpo_print_item "$((i - start_index))" "${child_dirs[i]}" leaf
+                done
+
+                if [ $last_page -gt 1 ]; then
+                    printf '%s\n' "${SHUNPO_CYAN}[$((current_page + 1)) / $last_page]${SHUNPO_RESET}"
+                fi
+            fi
+
+            # Process input.
+            shunpo_read_menu_key || break
+        fi
+
+        if [[ $search == -f || ($input == / && $SHUNPO_SELECTION_KEYS != */*) ]]; then
+            if ((total_child_dirs == 0)); then
+                shunpo_clear_output
+                continue
+            fi
+            redraw=$(
+                tput rc
+                tput ed
+            )
+            if ! shunpo_search_paths Dive "$redraw" "$max_per_page" "${child_dirs[@]}"; then
                 tput cnorm
                 return 1
-            else
-                printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}No Child Directories.${SHUNPO_RESET}"
             fi
-        else
-            # Print child directories.
-            for ((i = start_index; i < end_index; i++)); do
-                shunpo_print_item "$((i - start_index))" "${child_dirs[i]}" leaf
-            done
-
-            if [ $last_page -gt 1 ]; then
-                printf '%s\n' "${SHUNPO_CYAN}[$((current_page + 1)) / $last_page]${SHUNPO_RESET}"
-            fi
-        fi
-
-        # Process input.
-        read -rsn1 input
-        if [[ $input == "n" ]]; then
+            tput cnorm
+            [[ -n $selection ]] || return 1
+            cd -- "$selection" || return 1
+            printf '%s\n' "${SHUNPO_GREEN}${SHUNPO_BOLD}Changed to:${SHUNPO_RESET} $selection"
+            return 0
+        elif [[ $input == "n" ]]; then
             if [ $((current_page + 1)) -lt "$last_page" ]; then
                 current_page=$((current_page + 1))
             fi
@@ -466,10 +637,11 @@ function shunpo_jump_to_child_dir() {
                 shunpo_clear_output
                 continue
             else
-                selected_path=$(realpath "$selected_path/../")
+                selected_path=${selected_path%/*}
+                selected_path=${selected_path:-/}
             fi
 
-            if [[ $selected_path == "$start_dir" ]]; then
+            if [[ $selected_path == "$current_dir" ]]; then
                 is_start_dir=1
             else
                 is_start_dir=0
@@ -504,22 +676,23 @@ function shunpo_jump_to_child_dir() {
     return 0
 }
 
-# Function to open several lines of space before writing when near the end of the terminal
-# to avoid visual issues.
+# Reserve space by scrolling, without reading terminal replies from stdin.
+# A cursor-position read can swallow keys typed before the terminal replies.
 function shunpo_add_space() {
-    # Get total terminal lines.
-    total_lines=$(tput lines)
-
-    # Fetch the current cursor row position using ANSI escape codes.
-    cursor_line=$(IFS=';' read -rsdR -p $'\033[6n' -a pos && echo "${pos[0]#*[}")
-
-    # Calculate lines from current position to bottom.
-    lines_to_bottom=$((total_lines - cursor_line))
-    if [ "$lines_to_bottom" -lt "$1" ]; then
-        for ((i = 0; i < $1; i++)); do
-            echo
+    local rows="$1" height i
+    # Bash can run an INT trap before a silent single-key read restores echo.
+    if [[ -t 0 && -z ${SHUNPO_TTY_STATE:-} ]]; then
+        SHUNPO_TTY_STATE=$(stty -g 2>/dev/null) || SHUNPO_TTY_STATE=''
+    fi
+    if [[ -t 1 && ${TERM:-dumb} != dumb ]]; then
+        height=$(tput lines)
+        if ((rows >= height)); then
+            rows=$((height - 1))
+        fi
+        for ((i = 0; i < rows; i++)); do
+            printf '\n'
         done
-        tput cuu "$1"
+        ((rows > 0)) && tput cuu "$rows"
     fi
     tput ed
 }
@@ -542,6 +715,10 @@ function shunpo_cleanup() {
     # Clean up to avoid namespace pollution.
     #
     # Restore terminal state.
+    if [[ -n ${SHUNPO_TTY_STATE:-} ]]; then
+        stty "$SHUNPO_TTY_STATE" 2>/dev/null
+        unset SHUNPO_TTY_STATE
+    fi
     [ -t 0 ] && tput cnorm 2>/dev/null
     trap - SIGINT
 
@@ -551,15 +728,27 @@ function shunpo_cleanup() {
     unset SHUNPO_CONFIG_DIR
     unset SHUNPO_CONFIG_FILE
     unset SHUNPO_SELECTION_KEYS
+    unset SHUNPO_KEY_ERROR
     unset SHUNPO_ASCII_HEADERS
+    unset SHUNPO_FZF_PATH
     IFS=$' \t\n' # Restore IFS to default.
     unset shunpo_selected_dir
     unset shunpo_selected_bookmark_index
 
     # Clean up functions.
     unset -f shunpo_print_header
+    unset -f shunpo_utf8_headers
     unset -f shunpo_print_path
     unset -f shunpo_print_item
+    unset -f shunpo_check_fzf
+    unset -f shunpo_filter_paths
+    unset -f shunpo_search_paths
+    unset -f shunpo_search_loop
+    unset -f shunpo_read_escape_sequence
+    unset -f shunpo_read_key
+    unset -f shunpo_read_menu_key
+    unset -f shunpo_format_search_results
+    unset -f shunpo_path_menu
     unset -f shunpo_interact_bookmarks
     unset -f shunpo_add_space
     unset -f shunpo_clear_output
@@ -569,6 +758,7 @@ function shunpo_cleanup() {
     unset -f shunpo_is_cached
     unset -f shunpo_handle_kill
     unset -f shunpo_load_config
+    unset -f shunpo_lock_bookmarks
     unset -f shunpo_get_key_index
     unset -f shunpo_cleanup
 }

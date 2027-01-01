@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 
+if (($# > 0)); then
+    printf 'Usage  sl\n' >&2
+    exit 2
+fi
+
 # Colors and formatting
 SHUNPO_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SHUNPO_SCRIPT_DIR"/colors.sh

@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 
+if (($# > 1)); then
+    printf 'Usage  sr [key | -f]\n' >&2
+    exit 2
+fi
+
 # Colors and formatting.
 SHUNPO_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SHUNPO_SCRIPT_DIR/colors.sh"
@@ -18,39 +23,32 @@ if ! shunpo_assert_bookmarks_exist; then
     exit 1
 fi
 
-shunpo_interact_bookmarks "Remove" $1
-
-# Handle case where bookmark is not set. Corresponds to return code 2.
-if [ $? -eq 2 ]; then
-    if declare -f shunpo_cleanup >/dev/null; then
-        shunpo_cleanup
-    fi
-    printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Bookmark is Empty.${SHUNPO_RESET}"
-    exit 1
-fi
-
-bookmarks=()
-while IFS= read -r bookmark; do
-    bookmarks+=("$bookmark")
-done <"$SHUNPO_BOOKMARKS_FILE"
-
-if [[ -z $shunpo_selected_dir ]]; then
-    unset shunpo_selected_dir
-    exit 1
-
-elif [[ $shunpo_selected_bookmark_index -ge 0 ]] && [[ $shunpo_selected_bookmark_index -lt ${#bookmarks[@]} ]]; then
-    # Remove the selected bookmark from the file.
-    awk -v dir="$shunpo_selected_dir" '$0 != dir' "$SHUNPO_BOOKMARKS_FILE" >"${SHUNPO_BOOKMARKS_FILE}.tmp" && mv "${SHUNPO_BOOKMARKS_FILE}.tmp" "$SHUNPO_BOOKMARKS_FILE"
-
-    # Display the removed bookmark message.
-    printf '%s\n' "${SHUNPO_RED}${SHUNPO_BOLD}Removed bookmark:${SHUNPO_RESET} $shunpo_selected_dir"
-
-    # Delete the bookmarks file if it is empty.
-    if [ ! -s "$SHUNPO_BOOKMARKS_FILE" ]; then
-        rm -f "$SHUNPO_BOOKMARKS_FILE"
-    fi
+if shunpo_interact_bookmarks "Remove" "${1:-}"; then
+    [[ -n $shunpo_selected_dir && ${shunpo_selected_bookmark_index:-} =~ ^[0-9]+$ ]] || exit 1
 else
+    if [[ $? -eq 2 ]]; then
+        printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Bookmark is Empty.${SHUNPO_RESET}"
+    fi
     exit 1
 fi
 
+# Check the selected row against the file we actually rewrite. A second shell
+# may have changed the bookmarks while this menu was open.
+shunpo_lock_bookmarks || exit 1
+umask 077
+tmp="$SHUNPO_BOOKMARK_LOCK/updated"
+if ! SHUNPO_SELECTED="$shunpo_selected_dir" awk -v line="$((shunpo_selected_bookmark_index + 1))" '
+    NR == line { found = ($0 == ENVIRON["SHUNPO_SELECTED"]); next }
+    { print }
+    END { if (!found) exit 1 }
+' "$SHUNPO_BOOKMARKS_FILE" >"$tmp"; then
+    printf 'Shunpo: could not verify the selected bookmark. Nothing removed.\n' >&2
+    exit 1
+fi
+if [[ -s $tmp ]]; then
+    mv "$tmp" "$SHUNPO_BOOKMARKS_FILE" || exit 1
+else
+    rm "$SHUNPO_BOOKMARKS_FILE" || exit 1
+fi
+printf '%s\n' "${SHUNPO_RED}${SHUNPO_BOLD}Removed bookmark:${SHUNPO_RESET} $shunpo_selected_dir"
 shunpo_cleanup

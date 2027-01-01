@@ -17,7 +17,7 @@ setup() {
 teardown() {
     echo "Shutting Down Test."
     cd "$working_dir"
-    ./uninstall.sh
+    ./uninstall.sh <<<$'y\ny'
 }
 
 @test "Test Config File Created During Install." {
@@ -31,7 +31,7 @@ teardown() {
 
     # Run uninstall.
     cd "$working_dir"
-    ./uninstall.sh
+    ./uninstall.sh <<<$'y\ny'
 
     # Verify config is removed.
     refute [ -f "${XDG_CONFIG_HOME}/shunpo/config" ]
@@ -47,75 +47,67 @@ teardown() {
     source ${SHUNPO_DIR}/scripts/colors.sh
     source ${SHUNPO_DIR}/scripts/functions.sh
 
-    # Check default keys.
+    assert grep -Fx 'SHUNPO_SELECTION_KEYS="asdfghjkl;"' "$SHUNPO_CONFIG_FILE"
+    assert_equal "$SHUNPO_SELECTION_KEYS" "asdfghjkl;"
+}
+
+@test "Reinstalling preserves numeric selection keys." {
+    printf 'SHUNPO_SELECTION_KEYS="0123456789"\n' >"$XDG_CONFIG_HOME/shunpo/config"
+    printf '\nbash\n' | ./install.sh
+    source "$SHUNPO_DIR/scripts/functions.sh"
     assert_equal "$SHUNPO_SELECTION_KEYS" "0123456789"
 }
 
-@test "Test Custom Selection Keys." {
-    # Write custom config.
-    echo 'SHUNPO_SELECTION_KEYS="asdfghjkl;"' >"${XDG_CONFIG_HOME}/shunpo/config"
-
-    # Source functions to load config.
-    source ${SHUNPO_DIR}/scripts/colors.sh
-    source ${SHUNPO_DIR}/scripts/functions.sh
-
-    # Check custom keys loaded.
-    assert_equal "$SHUNPO_SELECTION_KEYS" "asdfghjkl;"
-
-    # Restore default config.
-    cat >"${XDG_CONFIG_HOME}/shunpo/config" <<EOF
-# Shunpo Configuration
-SHUNPO_SELECTION_KEYS="0123456789"
-EOF
-}
-
-@test "Test Key Lookup Function." {
-    # Source functions.
-    source ${SHUNPO_DIR}/scripts/colors.sh
-    source ${SHUNPO_DIR}/scripts/functions.sh
-
-    # Test key lookup with default keys "0123456789".
-    result=$(shunpo_get_key_index "0")
-    assert_equal "$result" "0"
-
-    result=$(shunpo_get_key_index "5")
-    assert_equal "$result" "5"
-
-    result=$(shunpo_get_key_index "9")
-    assert_equal "$result" "9"
-
-    # Test invalid key returns failure.
-    run shunpo_get_key_index "x"
+@test "Home row keys select positions zero through nine by default." {
+    source "$SHUNPO_DIR/scripts/functions.sh"
+    assert_equal "$(shunpo_get_key_index a)" "0"
+    assert_equal "$(shunpo_get_key_index g)" "4"
+    assert_equal "$(shunpo_get_key_index ';')" "9"
+    run shunpo_get_key_index 1
     assert_failure
 }
 
-@test "Test Custom Key Lookup Function." {
-    # Write custom config (no reserved keys: n, p, b).
-    echo 'SHUNPO_SELECTION_KEYS="asdfghjkl;"' >"${XDG_CONFIG_HOME}/shunpo/config"
-
-    # Source functions.
-    source ${SHUNPO_DIR}/scripts/colors.sh
-    source ${SHUNPO_DIR}/scripts/functions.sh
-
-    # Test key lookup with custom keys.
-    result=$(shunpo_get_key_index "a")
-    assert_equal "$result" "0"
-
-    result=$(shunpo_get_key_index "g")
-    assert_equal "$result" "4"
-
-    result=$(shunpo_get_key_index ";")
-    assert_equal "$result" "9"
-
-    # Test that old numeric keys no longer work.
-    run shunpo_get_key_index "1"
+@test "Custom keys use the configured order." {
+    printf 'SHUNPO_SELECTION_KEYS="9876543210"\n' >"$XDG_CONFIG_HOME/shunpo/config"
+    source "$SHUNPO_DIR/scripts/functions.sh"
+    assert_equal "$(shunpo_get_key_index 9)" "0"
+    assert_equal "$(shunpo_get_key_index 5)" "4"
+    assert_equal "$(shunpo_get_key_index 0)" "9"
+    run shunpo_get_key_index a
     assert_failure
+}
 
-    # Restore default config.
-    cat >"${XDG_CONFIG_HOME}/shunpo/config" <<EOF
-# Shunpo Configuration
-SHUNPO_SELECTION_KEYS="0123456789"
-EOF
+@test "Direct shortcuts use configured keys in Bash and Zsh, including digits and punctuation" {
+    local bookmarks="$XDG_DATA_HOME/shunpo/.shunpo_bookmarks"
+    mkdir -p "$HOME/first" "$HOME/second/child"
+    printf 'SHUNPO_SELECTION_KEYS="9;asdfghjk"\n' >"$XDG_CONFIG_HOME/shunpo/config"
+    for shell in /bin/bash zsh; do
+        command -v "$shell" >/dev/null || continue
+        printf '%s\n' "$HOME/first" "$HOME/second/child" >"$bookmarks"
+        run "$shell" -c '
+            source "$SHUNPO_DIR/shunpo_cmd" || exit 1
+            sg 9 && [[ $PWD == "$HOME/first" ]] || exit 1
+            sg ";" && [[ $PWD == "$HOME/second/child" ]] || exit 1
+            sj ";" && [[ $PWD == "$HOME/second" ]] || exit 1
+            sr 9
+        '
+        assert_success
+        assert_equal "$(cat "$bookmarks")" "$HOME/second/child"
+    done
+}
+
+@test "Unassigned numbers cannot select or remove bookmarks or navigate to parents" {
+    local bookmarks="$XDG_DATA_HOME/shunpo/.shunpo_bookmarks"
+    printf '%s\n' "$HOME" "$HOME/.config" >"$bookmarks"
+    cp "$bookmarks" "$HOME/before"
+    for cmd in sg sr sj; do
+        for arg in 0 1 10; do
+            run "$cmd" "$arg"
+            assert_failure
+            assert_output --partial 'Invalid'
+        done
+    done
+    assert cmp "$bookmarks" "$HOME/before"
 }
 
 @test "Test Validation: Wrong Length Falls Back to Defaults." {
@@ -131,43 +123,31 @@ EOF
     source ${SHUNPO_DIR}/scripts/functions.sh
 
     # Should fall back to defaults.
-    assert_equal "$SHUNPO_SELECTION_KEYS" "0123456789"
-
-    # Restore default config.
-    cat >"${XDG_CONFIG_HOME}/shunpo/config" <<EOF
-# Shunpo Configuration
-SHUNPO_SELECTION_KEYS="0123456789"
-EOF
+    assert_equal "$SHUNPO_SELECTION_KEYS" "asdfghjkl;"
 }
 
 @test "Test Validation: Reserved Keys Fall Back to Defaults." {
     # Write invalid config (contains 'n').
-    echo 'SHUNPO_SELECTION_KEYS="abcdefghin"' >"${XDG_CONFIG_HOME}/shunpo/config"
+    echo 'SHUNPO_SELECTION_KEYS="acdefghijn"' >"${XDG_CONFIG_HOME}/shunpo/config"
 
     # Source functions.
     source ${SHUNPO_DIR}/scripts/colors.sh
     source ${SHUNPO_DIR}/scripts/functions.sh
 
     # Should fall back to defaults.
-    assert_equal "$SHUNPO_SELECTION_KEYS" "0123456789"
+    assert_equal "$SHUNPO_SELECTION_KEYS" "asdfghjkl;"
 
     # Test with 'p'.
-    echo 'SHUNPO_SELECTION_KEYS="abcdefghip"' >"${XDG_CONFIG_HOME}/shunpo/config"
+    echo 'SHUNPO_SELECTION_KEYS="acdefghijp"' >"${XDG_CONFIG_HOME}/shunpo/config"
     source ${SHUNPO_DIR}/scripts/colors.sh
     source ${SHUNPO_DIR}/scripts/functions.sh
-    assert_equal "$SHUNPO_SELECTION_KEYS" "0123456789"
+    assert_equal "$SHUNPO_SELECTION_KEYS" "asdfghjkl;"
 
     # Test with 'b'.
-    echo 'SHUNPO_SELECTION_KEYS="abcdefghib"' >"${XDG_CONFIG_HOME}/shunpo/config"
+    echo 'SHUNPO_SELECTION_KEYS="acdefghijb"' >"${XDG_CONFIG_HOME}/shunpo/config"
     source ${SHUNPO_DIR}/scripts/colors.sh
     source ${SHUNPO_DIR}/scripts/functions.sh
-    assert_equal "$SHUNPO_SELECTION_KEYS" "0123456789"
-
-    # Restore default config.
-    cat >"${XDG_CONFIG_HOME}/shunpo/config" <<EOF
-# Shunpo Configuration
-SHUNPO_SELECTION_KEYS="0123456789"
-EOF
+    assert_equal "$SHUNPO_SELECTION_KEYS" "asdfghjkl;"
 }
 
 @test "Test Validation: Duplicate Keys Fall Back to Defaults." {
@@ -179,13 +159,7 @@ EOF
     source ${SHUNPO_DIR}/scripts/functions.sh
 
     # Should fall back to defaults.
-    assert_equal "$SHUNPO_SELECTION_KEYS" "0123456789"
-
-    # Restore default config.
-    cat >"${XDG_CONFIG_HOME}/shunpo/config" <<EOF
-# Shunpo Configuration
-SHUNPO_SELECTION_KEYS="0123456789"
-EOF
+    assert_equal "$SHUNPO_SELECTION_KEYS" "asdfghjkl;"
 }
 
 @test "Test Empty Config File Uses Defaults." {
@@ -197,11 +171,5 @@ EOF
     source ${SHUNPO_DIR}/scripts/functions.sh
 
     # Should use defaults.
-    assert_equal "$SHUNPO_SELECTION_KEYS" "0123456789"
-
-    # Restore default config.
-    cat >"${XDG_CONFIG_HOME}/shunpo/config" <<EOF
-# Shunpo Configuration
-SHUNPO_SELECTION_KEYS="0123456789"
-EOF
+    assert_equal "$SHUNPO_SELECTION_KEYS" "asdfghjkl;"
 }

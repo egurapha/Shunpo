@@ -18,70 +18,52 @@ If you frequently need to use commands like `cd`, `pushd`, or `popd`, Shunpo is 
 
 Requirements
 ----
-Shunpo supports Bash and zsh. Both require Bash 3.2 or newer. In zsh, Shunpo runs its menus in Bash and changes directories in your current zsh session.
+- Bash 3.2+, Zsh (Zsh is supported but requires Bash3.2+).
+- [fzf](https://github.com/junegunn/fzf) (Optional).
 
 Installation
 ----
-Run `./install.sh` and choose the installation directory. Select **Bash**, **zsh**, or **both**. Press Enter to use your login shell. Both shells share bookmarks and selection keys.
+Run `./install.sh`.
 
-Open a new terminal or run the command for your shell.
-
-| Shell | Reload command |
-| --- | --- |
-| Bash | `source ~/.bashrc` |
-| zsh | `source "${ZDOTDIR:-$HOME}/.zshrc"` |
-
-To add another shell later, rerun `./install.sh` and choose **both**. Your bookmarks and settings are preserved. See the [Nix instructions](nix/NixREADME.md) for Nix installs.
+For Nix installation, click [here](nix/NixREADME.md).
 
 Tutorial
 ----
-Click [here](https://www.youtube.com/watch?v=TN66A3MPo50) for a video tutorial.  
+The [video tutorial](https://www.youtube.com/watch?v=TN66A3MPo50) covers the basics. Shunpo now also supports Zsh, fuzzy search, and custom hotkeys.
+
 <img src="assets/shunpo_demo.gif" width="600" height="auto" alt="Shunpo Demo">
 
 Commands
 ----
-#### Bookmarking:
-`sb`: Add the current directory to bookmarks.  
-`sg`, `sg [#]` : Go to a bookmark.  
-`sr`, `sr [#]` : Remove a bookmark.  
-`sl`: List all bookmarks.  
-`sc`: Clear all bookmarks.   
+Run `shunpo` for a quick reference.
 
-#### Navigation:
-`sj`, `sj [#]`: "Jump" up to a parent directory.  
-`sd`: "Dive" down to a child directory.
+| Command | Action |
+| --- | --- |
+| `sb` | Bookmark the current directory |
+| `sl` | List bookmarks |
+| `sg [key \| -f]` | Go to a bookmark |
+| `sr [key \| -f]` | Remove a bookmark |
+| `sc` | Clear all bookmarks |
+| `sj [key \| -f]` | Jump to an ancestor |
+| `sd [-f]` | Browse child directories |
 
-#### Selection:
-`0~9`: Select an option.  
-`n`: Next page.  
-`p`: Previous page.  
-`b`: Move selection back to parent directory. (For `sd` only.)  
-`Enter`: Navigate to selected directory (For `sd` only.)
+### Navigation
+
+Press the key beside an entry. Use `n` and `p` to change pages. In `sd`, press `b` to go back and **Enter** to open the selected directory.
+
+### Optional fuzzy search
+
+Run `shunpo fzf` to enable or disable search. Press `/` in `sg`, `sr`, `sj`, or `sd` to search, or add `-f` to start in search mode.
 
 Customization
 ----
-You can customize the selection keys by editing the config file at `~/.config/shunpo/config`:
-
-```bash
-# Selection keys (exactly 10 characters, one per menu item)
-SHUNPO_SELECTION_KEYS="asdfghjkl;"
-```
-
-**Rules:**
-- Must be exactly 10 characters (one for each menu item).
-- Cannot contain `n`, `p`, or `b` (reserved for navigation).
-- No duplicate characters allowed.
-- Invalid configs fall back to the default `0123456789`.
-
-**Note:** CLI arguments (e.g., `sg 3`, `sj 1`) always use numeric indices 0-9, regardless of your custom keys.
-
-Menu headers use `Shunpo «Go»` in UTF-8 terminals and fall back to `Shunpo <Go>` in other locales or when `TERM=dumb`. If your font lacks `« »`, add `SHUNPO_ASCII_HEADERS=1` to `~/.config/shunpo/config` to use single angle brackets in every menu.
+To customize your keys, set `SHUNPO_SELECTION_KEYS` in `~/.config/shunpo/config` to 10 unique characters excluding `n`, `p`, and `b`. The default is `asdfghjkl;`.
 
 Uninstalling
 ----
-Run `./uninstall.sh` to remove Shunpo from both shells. This also deletes your bookmarks and Shunpo configuration.
+Run `shunpo uninstall`.
 
 Testing
 ----
-Install [Bats](https://github.com/bats-core/bats-core) and zsh, then run `bats tests/` for both suites. To run only the zsh integration tests, use `bats tests/test_zsh.bats`.
+Install [Bats](https://github.com/bats-core/bats-core) and Zsh, then run `bats tests/` for both suites. To run only the Zsh integration tests, use `bats tests/test_zsh.bats`.
 
