@@ -18,20 +18,14 @@ If you frequently need to use commands like `cd`, `pushd`, or `popd`, Shunpo is 
 
 Requirements
 ----
-Shunpo works in Bash and Zsh. Both require Bash 3.2 or newer. [fzf](https://github.com/junegunn/fzf) is optional.
+- Bash 3.2+ or Zsh (requires Bash)
+- [fzf](https://github.com/junegunn/fzf) (optional)
 
 Installation
 ----
-Run `./install.sh` and choose the installation directory. Select **Bash**, **Zsh**, or **both**. Press Enter to use your login shell. At any `[y/N]` prompt, Enter means **No**. Both shells share bookmarks and selection keys.
+Run `./install.sh`.
 
-Open a new terminal or run the command for your shell.
-
-| Shell | Reload command |
-| --- | --- |
-| Bash | `source ~/.bashrc` |
-| Zsh | `source "${ZDOTDIR:-$HOME}/.zshrc"` |
-
-To add another shell later, rerun `./install.sh` and choose **both**. Your bookmarks and settings are preserved. See the [Nix instructions](nix/NixREADME.md) for Nix installs.
+[Nix installation](nix/NixREADME.md)
 
 Tutorial
 ----
@@ -51,34 +45,24 @@ Run `shunpo` to see your commands, selection keys, fzf status, and config path.
 | `sc` | Clear all bookmarks |
 | `sj [key]` | Jump to an ancestor |
 | `sd` | Browse child directories |
-| `shunpo fzf` | Configure fuzzy search |
-| `shunpo uninstall` | Remove Shunpo and optionally delete your data |
 
 ### Selection
 
 Press the key beside an entry. The default keys are `asdfghjkl;`. Use `n` and `p` to change pages. In `sd`, press `b` to go back and **Enter** to open the selected directory.
 
-Pass a first-page key to `sg`, `sr`, or `sj` to skip the menu. With the default keys, `sg a` opens the first bookmark and `sj s` goes up one level. Quote punctuation as in `sg ';'`.
-
 ### Optional fuzzy search
 
-Run `shunpo fzf` to enable or disable search. Press Enter to keep your settings. When asked about the detected executable, type `y` to use it or `n` to enter a different path. Shunpo tests it before saving. Use `shunpo fzf --path` to change the executable.
-
-Press `/` in `sg`, `sr`, `sj`, or `sd` to search across pages. Add `-f` to start in search mode, as in `sg -f`. If `/` is one of your selection keys, use `-f`.
-
-Type to filter, then press **Enter** to confirm or **Esc** to cancel. Use **↑** and **↓** or **Tab** and **Shift+Tab** to move between matches.
+Run `shunpo fzf` to enable or disable search. Press `/` to start a search.
 
 Customization
 ----
 Edit `~/.config/shunpo/config` to change your keys. For example, to use numbers, set `SHUNPO_SELECTION_KEYS="0123456789"`.
 
-Choose 10 unique characters excluding `n`, `p`, and `b`. Invalid settings fall back to `asdfghjkl;`. Run `shunpo` to see the reason beside **Keys**.
+Choose 10 unique characters excluding `n`, `p`, and `b`. Invalid settings fall back to `asdfghjkl;`.
 
 Uninstalling
 ----
-Run `shunpo uninstall` from any directory and confirm removal. When asked whether to delete your bookmarks and configuration, press Enter to keep both and see their paths, or answer **y** to delete both.
-
-For Nix installs, the command shows removal instructions. The repository's `./uninstall.sh` still removes Shunpo and its data without prompting.
+Run `shunpo uninstall`.
 
 Testing
 ----
