@@ -51,6 +51,7 @@ Run `shunpo` to see your commands, selection keys, fzf status, and config path.
 | `sc` | Clear all bookmarks |
 | `sj [key]` | Jump to an ancestor |
 | `sd` | Browse child directories |
+| `shunpo uninstall` | Remove Shunpo and optionally delete your data |
 
 ### Selection
 
@@ -76,7 +77,9 @@ For a manual or Nix install, set `SHUNPO_FZF_PATH="/absolute/path/to/fzf"` to en
 
 Uninstalling
 ----
-Run `./uninstall.sh` to remove Shunpo from both shells. This also deletes your bookmarks and Shunpo configuration.
+Run `shunpo uninstall` from any directory and confirm removal. When asked whether to delete your bookmarks and configuration, press Enter to keep both and see their paths, or answer **y** to delete both.
+
+For Nix installs, the command shows removal instructions. The repository's `./uninstall.sh` still removes Shunpo and its data without prompting.
 
 Testing
 ----

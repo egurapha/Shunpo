@@ -23,12 +23,13 @@ setup() {
         run "$shell" -c 'source "$SHUNPO_DIR/shunpo_cmd" && shunpo' </dev/null
         assert_success
         assert_output --partial $'«Shunpo»\n[Commands]\n'
-        assert_output --partial $'  /              Fuzzy search (-f)\n[Configuration]\n  Keys           asdfghjkl;\n  fzf            disabled\n  Config'
+        assert_output --partial $'  shunpo uninstall  Remove Shunpo\n  /                 Fuzzy search (-f)\n[Configuration]'
+        assert_output --partial $'[Configuration]\n  Keys              asdfghjkl;\n  fzf               disabled\n  Config'
         assert_output --partial '~/config dir/shunpo/config'
         for cmd in sg sr sj; do
             assert_output --partial "  $cmd [key | -f]  "
         done
-        assert_output --partial '  sd [-f]        Browse children'
+        assert_output --partial '  sd [-f]           Browse children'
         refute_output --partial 'sg a'
         refute_output --partial 'sr s'
         refute_output --partial 'sj s'
@@ -36,7 +37,7 @@ setup() {
         refute_output --partial 'Backspace'
         refute_output --partial 'sg 0'
         refute_output --partial $'\033'
-        assert [ "${#lines[@]}" -le 14 ]
+        assert [ "${#lines[@]}" -le 15 ]
         for cmd in sb sl sg sr sc sj sd; do
             assert_output --partial "  $cmd "
         done
@@ -53,7 +54,7 @@ setup() {
         printf 'SHUNPO_SELECTION_KEYS="%s"\n' "$keys" >"$config"
         run shunpo
         assert_success
-        assert_output --partial "  Keys           asdfghjkl; ($reason, using defaults)"
+        assert_output --partial "  Keys              asdfghjkl; ($reason, using defaults)"
         refute_output --partial 'Warning:'
         assert_equal "$(cat "$config")" "SHUNPO_SELECTION_KEYS=\"$keys\""
         run source "$SHUNPO_DIR/scripts/functions.sh"
@@ -73,7 +74,7 @@ CONFIG
     assert_success
     assert_equal "${lines[0]}" '<Shunpo>'
     assert_output --partial '/123456789'
-    assert_output --partial '  -f             Fuzzy search'
+    assert_output --partial '  -f                Fuzzy search'
     refute_output --partial 'sg /'
     refute_output --partial 'sj 1'
     refute_output --partial '/ or -f'
@@ -82,7 +83,7 @@ CONFIG
     chmod -x "$HOME/my fzf"
     run shunpo --help
     assert_success
-    assert_output --partial 'fzf            unavailable'
+    assert_output --partial 'fzf               unavailable'
     refute_output --partial "$HOME/my fzf"
     refute_output --partial 'cannot run fzf'
     refute [ -e "$HOME/called" ]

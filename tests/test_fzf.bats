@@ -190,7 +190,7 @@ EOF_INPUT
             sr && sg a && [[ $PWD == "$HOME/second child" ]] && sc
         ' shunpo ".${shell##*/}rc" <<<"${cursor}a${cursor}a${cursor}a${cursor}"$'\n'"${cursor}s${cursor}a"
         assert_success
-        assert_output --partial 'fzf            disabled'
+        assert_output --partial 'fzf               disabled'
         refute_output --partial 'not found'
         refute_output --partial 'Shunpo:'
         refute [ -e "$bookmarks" ]

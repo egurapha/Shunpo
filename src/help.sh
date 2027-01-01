@@ -1,14 +1,27 @@
 #!/usr/bin/env bash
 
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || exit 1
+# Shells opened before an upgrade also forward all shunpo arguments here.
 case "$#:${1:-}" in
     0: | 1:-h | 1:--help) ;;
+    1:uninstall)
+        if [[ -f $script_dir/../bin/shunpo_init ]]; then
+            printf '%s\n' 'Remove Shunpo through Nix and remove the shunpo_init line from your shell startup files.' \
+                'For a profile install, use nix profile list, then nix profile remove <name>.'
+            exit 0
+        fi
+        if [[ ! -x $script_dir/confirm_uninstall.sh ]]; then
+            printf 'Shunpo: installed uninstaller unavailable. Rerun ./install.sh to restore it.\n' >&2
+            exit 1
+        fi
+        exec "$script_dir/confirm_uninstall.sh"
+        ;;
     *)
-        printf 'Usage  shunpo [-h | --help]\n' >&2
+        printf 'Usage  shunpo [-h | --help | uninstall]\n' >&2
         exit 2
         ;;
 esac
 
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 columns=80
 if [[ -t 1 && ${TERM:-dumb} != dumb ]]; then
     if size=$(stty size 2>/dev/null); then
@@ -26,8 +39,8 @@ section() {
 }
 
 row() {
-    local label="$1" text="$2" color="$SHUNPO_ORANGE" width=15
-    [[ $label == sc ]] && color="$SHUNPO_RED"
+    local label="$1" text="$2" color="$SHUNPO_ORANGE" width=18
+    [[ $label == sc || $label == 'shunpo uninstall' ]] && color="$SHUNPO_RED"
     if ((2 + width + ${#text} > columns)); then
         printf '  %s%s%s\n    %s\n' "$color" "$label" "$SHUNPO_RESET" "$text"
     else
@@ -56,6 +69,11 @@ row 'sr [key | -f]' 'Remove bookmark'
 row sc 'Clear all bookmarks'
 row 'sj [key | -f]' 'Jump up'
 row 'sd [-f]' 'Browse children'
+if [[ -f $script_dir/../bin/shunpo_init ]]; then
+    row 'shunpo uninstall' 'Show Nix removal steps'
+else
+    row 'shunpo uninstall' 'Remove Shunpo'
+fi
 if [[ $SHUNPO_SELECTION_KEYS == */* ]]; then
     row '-f' 'Fuzzy search'
 else

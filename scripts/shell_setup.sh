@@ -65,3 +65,35 @@ update_startup() {
     fi
     rm -f "$tmp"
 }
+
+# Both the repository script and the installed command remove the same files.
+remove_shunpo() {
+    local keep_data="$1" script
+    update_startup "$BASHRC" uninstall
+    if [[ -n $PREVIOUS_ZSHRC ]]; then
+        update_startup "$PREVIOUS_ZSHRC" uninstall
+    fi
+    rm -f "$PREVIOUS_DIR/shunpo_cmd" "$DATA_DIR/.install_dir"
+    if [[ $keep_data == no ]]; then
+        rm -f "$DATA_DIR/.shunpo_bookmarks" "$CONFIG_DIR/config"
+    fi
+    for script in add_bookmark clear_bookmarks colors commands functions go_to_bookmark help \
+        jump_to_child jump_to_parent list_bookmarks navigate remove_bookmark; do
+        rm -f "$PREVIOUS_DIR/scripts/$script.sh"
+    done
+    # The setup scripts belong to the checkout when installed in place.
+    if [[ ! -f $PREVIOUS_DIR/install.sh || ! -f $PREVIOUS_DIR/src/commands.sh ]]; then
+        rm -f "$PREVIOUS_DIR/scripts/confirm_uninstall.sh" "$PREVIOUS_DIR/scripts/shell_setup.sh"
+    fi
+    # Leave directories containing other files alone.
+    rmdir "$PREVIOUS_DIR/scripts" "$PREVIOUS_DIR" "$DATA_DIR" "$CONFIG_DIR" 2>/dev/null || :
+    printf 'Uninstalled Shunpo.\n'
+    if [[ $keep_data == yes ]]; then
+        if [[ -f $DATA_DIR/.shunpo_bookmarks ]]; then
+            printf 'Bookmarks     %s\n' "$DATA_DIR/.shunpo_bookmarks"
+        fi
+        if [[ -f $CONFIG_DIR/config ]]; then
+            printf 'Configuration %s\n' "$CONFIG_DIR/config"
+        fi
+    fi
+}

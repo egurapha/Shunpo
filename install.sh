@@ -86,6 +86,10 @@ done
 mkdir -p "$INSTALL_DIR/scripts" "$DATA_DIR" "$CONFIG_DIR"
 INSTALL_DIR=$(cd "$INSTALL_DIR" && pwd)
 install -m 755 "$ROOT"/src/*.sh "$INSTALL_DIR/scripts/"
+# An in-place install already has the checkout's setup scripts.
+if [[ ! $INSTALL_DIR/scripts -ef $ROOT/scripts ]]; then
+    install -m 755 "$ROOT/scripts/shell_setup.sh" "$ROOT/scripts/confirm_uninstall.sh" "$INSTALL_DIR/scripts/"
+fi
 printf 'export SHUNPO_DIR=%q\nsource "$SHUNPO_DIR/scripts/commands.sh"\n' "$INSTALL_DIR" >"$INSTALL_DIR/shunpo_cmd"
 
 if [[ ! -f "$CONFIG_DIR/config" ]]; then
