@@ -80,7 +80,8 @@ INIT_EOF
             mkdir -p "$HOME/parent/first child"
             "$shell" -c '
               source "$init" &&
-              shunpo >help.txt && grep -Fxq "[Commands]" help.txt && grep -Fxq "[Configuration]" help.txt &&
+              shunpo >help.txt && grep -Fxq "[Commands]" help.txt &&
+              grep -Fxq "[Navigation]" help.txt && grep -Fxq "[Configuration]" help.txt &&
               shunpo uninstall </dev/null >removal.txt && grep -q "Nix" removal.txt &&
               test -f "$HOME/.config/shunpo/config" &&
               cd "$HOME/parent/first child" && sb && sl &&

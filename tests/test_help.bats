@@ -23,13 +23,16 @@ setup() {
         run "$shell" -c 'source "$SHUNPO_DIR/shunpo_cmd" && shunpo' </dev/null
         assert_success
         assert_output --partial $'«Shunpo»\n[Commands]\n'
-        assert_output --partial $'  shunpo uninstall  Remove Shunpo\n  /                 Fuzzy search (-f)\n[Configuration]'
+        assert_output --partial $'  shunpo uninstall  Remove Shunpo\n[Navigation]\n'
+        assert_output --partial $'[Navigation]\n  n                 Next page\n  p                 Previous page\n  b                 Back (sd only)\n  /                 Fuzzy search (-f)\n[Configuration]'
         assert_output --partial $'[Configuration]\n  Keys              asdfghjkl;\n  fzf               disabled\n  Config'
         assert_output --partial '~/config dir/shunpo/config'
         for cmd in sg sr sj; do
             assert_output --partial "  $cmd [key | -f]  "
         done
-        assert_output --partial '  sd [-f]           Browse children'
+        assert_output --partial '  sj [key | -f]     Jump to parent'
+        assert_output --partial '  sd [-f]           Go to children'
+        refute_output --partial 'Menu keys'
         refute_output --partial 'sg a'
         refute_output --partial 'sr s'
         refute_output --partial 'sj s'
@@ -37,7 +40,7 @@ setup() {
         refute_output --partial 'Backspace'
         refute_output --partial 'sg 0'
         refute_output --partial $'\033'
-        assert [ "${#lines[@]}" -le 15 ]
+        assert [ "${#lines[@]}" -le 19 ]
         for cmd in sb sl sg sr sc sj sd; do
             assert_output --partial "  $cmd "
         done

@@ -67,13 +67,18 @@ row sl 'List bookmarks'
 row 'sg [key | -f]' 'Go to bookmark'
 row 'sr [key | -f]' 'Remove bookmark'
 row sc 'Clear all bookmarks'
-row 'sj [key | -f]' 'Jump up'
-row 'sd [-f]' 'Browse children'
+row 'sj [key | -f]' 'Jump to parent'
+row 'sd [-f]' 'Go to children'
 if [[ -f $script_dir/../bin/shunpo_init ]]; then
     row 'shunpo uninstall' 'Show Nix removal steps'
 else
     row 'shunpo uninstall' 'Remove Shunpo'
 fi
+
+section 'Navigation'
+row n 'Next page'
+row p 'Previous page'
+row b 'Back (sd only)'
 if [[ $SHUNPO_SELECTION_KEYS == */* ]]; then
     row '-f' 'Fuzzy search'
 else
