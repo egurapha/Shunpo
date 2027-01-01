@@ -18,7 +18,7 @@ If you frequently need to use commands like `cd`, `pushd`, or `popd`, Shunpo is 
 
 Requirements
 ----
-Shunpo works in Bash and zsh. Both require Bash 3.2 or newer.
+Shunpo works in Bash and zsh. Both require Bash 3.2 or newer. [fzf](https://github.com/junegunn/fzf) is optional.
 
 Installation
 ----
@@ -56,11 +56,21 @@ Press the key beside an entry. The default keys are `asdfghjkl;`. Use `n` and `p
 
 Pass a first-page key to `sg`, `sr`, or `sj` to skip the menu. With the default keys, `sg a` opens the first bookmark and `sj s` goes up one level. Quote punctuation as in `sg ';'`.
 
+### Optional fuzzy search
+
+To enable search, choose **yes** during installation and confirm the path to fzf. You can skip this step or rerun `./install.sh` to change the setting.
+
+Press `/` in `sg`, `sr`, `sj`, or `sd` to search across pages. Add `-f` to start in search mode, as in `sg -f`. If `/` is one of your selection keys, use `-f`.
+
+Type to filter, then press **Enter** to confirm or **Esc** to cancel. Use **↑** and **↓** or **Tab** and **Shift+Tab** to move between matches.
+
 Customization
 ----
 Edit `~/.config/shunpo/config` to change your keys. For example, to use numbers, set `SHUNPO_SELECTION_KEYS="0123456789"`.
 
 Choose 10 unique characters excluding `n`, `p`, and `b`. Invalid settings fall back to `asdfghjkl;`.
+
+For a manual or Nix install, set `SHUNPO_FZF_PATH="/absolute/path/to/fzf"` to enable search.
 
 Uninstalling
 ----

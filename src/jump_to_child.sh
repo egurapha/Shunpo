@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
-if (($# > 0)); then
-    printf 'Usage  sd\n' >&2
+if (($# > 1)) || [[ -n ${1:-} && $1 != -f ]]; then
+    printf 'Usage  sd [-f]\n' >&2
     return 2
 fi
 

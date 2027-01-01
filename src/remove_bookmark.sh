@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 if (($# > 1)); then
-    printf 'Usage  sr [key]\n' >&2
+    printf 'Usage  sr [key | -f]\n' >&2
     exit 2
 fi
 

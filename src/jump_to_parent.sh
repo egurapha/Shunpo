@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 if (($# > 1)); then
-    printf 'Usage  sj [key]\n' >&2
+    printf 'Usage  sj [key | -f]\n' >&2
     return 2
 fi
 
