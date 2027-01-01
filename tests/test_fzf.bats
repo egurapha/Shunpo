@@ -748,6 +748,46 @@ PY
     assert cmp "$bookmarks" "$HOME/before"
 }
 
+@test "editing keys typed while fzf is filtering reach the search prompt" {
+    command -v python3 >/dev/null || skip "python3 is needed for a pseudo-terminal"
+    enable_search
+    cat >"$HOME/bin/fzf" <<'PICKER'
+#!/usr/bin/env bash
+if [[ $1 == --filter=x ]]; then
+    echo filtering >&2
+    sleep 0.2
+fi
+grep -Fi -- "${1#*=}"
+PICKER
+    python3 - <<'PY'
+import os, select, subprocess, termios, time
+
+master, slave = os.openpty()
+before = termios.tcgetattr(slave)
+script = 'source "$SHUNPO_DIR/scripts/go_to_bookmark.sh" -f && [[ $PWD == "$HOME/first" ]]'
+with subprocess.Popen(["/bin/bash", "-c", script], stdin=slave, stdout=subprocess.PIPE,
+                      stderr=subprocess.PIPE) as proc:
+    try:
+        deadline = time.monotonic() + 3
+        while termios.tcgetattr(slave)[3] & termios.ICANON:
+            assert time.monotonic() < deadline
+            time.sleep(0.005)
+        os.write(master, b"x")
+        assert select.select([proc.stderr], [], [], 3)[0]
+        assert proc.stderr.readline() == b"filtering\n"
+        os.write(master, b"\x15firsq\x7ft\n")
+        output, error = proc.communicate(timeout=5)
+        assert proc.returncode == 0, (output, error)
+        flags = termios.ECHO | termios.ICANON
+        assert termios.tcgetattr(slave)[3] & flags == before[3] & flags
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+        os.close(master)
+        os.close(slave)
+PY
+}
+
 @test "sr -f keeps the first burst of input without waiting for a terminal reply" {
     command -v python3 >/dev/null || skip "python3 is needed for a pseudo-terminal"
     enable_search
