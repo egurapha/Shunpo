@@ -4,8 +4,9 @@
 SHUNPO_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/shunpo"
 SHUNPO_CONFIG_FILE="$SHUNPO_CONFIG_DIR/config"
 
-# Default selection keys (can be overridden in config).
+# Menu defaults (can be overridden in config).
 SHUNPO_SELECTION_KEYS="0123456789"
+SHUNPO_ASCII_HEADERS=0
 
 # Load and validate user configuration.
 function shunpo_load_config() {
@@ -67,6 +68,41 @@ if [ ! -d "$SHUNPO_BOOKMARKS_DIR" ]; then
 fi
 
 SHUNPO_BOOKMARKS_FILE="$SHUNPO_BOOKMARKS_DIR/.shunpo_bookmarks"
+
+function shunpo_print_header() {
+    local charset="${LC_ALL:-${LC_CTYPE:-${LANG:-}}}"
+    local label="<$1>"
+    if [[ $SHUNPO_ASCII_HEADERS != 1 && ${TERM:-dumb} != dumb && $charset =~ [Uu][Tt][Ff]-?8 ]]; then
+        label="«$1»"
+    fi
+    printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_CYAN}Shunpo $label${SHUNPO_RESET}"
+}
+
+# Format only the display copy. Jump and Dive rows show just one directory.
+function shunpo_print_path() {
+    local path="$1" home="${HOME%/}"
+    if [[ -n $home && $path == "$home" ]]; then
+        path='~'
+    elif [[ -n $home && $path == "$home/"* ]]; then
+        path="~${path#"$home"}"
+    fi
+
+    if [[ $path != / && $path == */* ]]; then
+        local prefix="${path%/*}/"
+        if [[ ${2:-} == leaf ]]; then
+            prefix=/
+        fi
+        printf '%s' "${SHUNPO_GRAY}${prefix}${SHUNPO_RESET}"
+        path="${path##*/}"
+    fi
+    printf '%s' "${SHUNPO_BOLD}${SHUNPO_WHITE}${path}${SHUNPO_RESET}"
+}
+
+function shunpo_print_item() {
+    printf '%s' "[${SHUNPO_BOLD}${SHUNPO_ORANGE}${SHUNPO_SELECTION_KEYS:$1:1}${SHUNPO_RESET}] "
+    shunpo_print_path "$2" "${3:-}"
+    printf '\n'
+}
 
 # Function to display bookmarks with pagination.
 function shunpo_interact_bookmarks() {
@@ -136,11 +172,11 @@ function shunpo_interact_bookmarks() {
         shunpo_add_space $padding_lines
 
         tput sc
-        printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_CYAN}Shunpo <$1>${SHUNPO_RESET}"
+        shunpo_print_header "$1"
 
         # Display bookmarks for the current page.
         for ((i = start_index; i < end_index; i++)); do
-            printf '%s\n' "[${SHUNPO_BOLD}${SHUNPO_ORANGE}${SHUNPO_SELECTION_KEYS:$((i - start_index)):1}${SHUNPO_RESET}] ${bookmarks[i]}"
+            shunpo_print_item "$((i - start_index))" "${bookmarks[i]}"
         done
 
         if [ $last_page -gt 1 ]; then
@@ -256,15 +292,11 @@ function shunpo_jump_to_parent_dir() {
         shunpo_add_space $padding_lines
 
         tput sc
-        printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_CYAN}Shunpo <Jump to Parent>${SHUNPO_RESET}"
+        shunpo_print_header Jump
 
         # Display the current page of parent directories.
         for ((i = start_index; i < end_index; i++)); do
-            if [[ $i -eq $((end_index - 1)) && $current_page -eq $((last_page - 1)) ]]; then
-                printf '%s\n' "[${SHUNPO_BOLD}${SHUNPO_ORANGE}${SHUNPO_SELECTION_KEYS:$((i - start_index)):1}${SHUNPO_RESET}] $(basename "${parent_dirs[i]}")"
-            else
-                printf '%s\n' "[${SHUNPO_BOLD}${SHUNPO_ORANGE}${SHUNPO_SELECTION_KEYS:$((i - start_index)):1}${SHUNPO_RESET}] /$(basename "${parent_dirs[i]}")"
-            fi
+            shunpo_print_item "$((i - start_index))" "${parent_dirs[i]}" leaf
         done
 
         if [ $last_page -gt 1 ]; then
@@ -385,14 +417,15 @@ function shunpo_jump_to_child_dir() {
         shunpo_add_space $padding_lines
 
         tput sc
-        printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_CYAN}Shunpo <Jump to Child>${SHUNPO_RESET}"
+        shunpo_print_header Dive
 
         # Print selected path and options.
+        printf 'Selected Path: '
+        shunpo_print_path "$selected_path"
         if [[ $is_start_dir -eq 1 ]]; then
-            printf '%s\n' "Selected Path: ${SHUNPO_CYAN}$selected_path${SHUNPO_RESET} ${SHUNPO_ORANGE}(Initial)${SHUNPO_RESET}"
-        else
-            printf '%s\n' "Selected Path: ${SHUNPO_CYAN}$selected_path${SHUNPO_RESET}"
+            printf '%s' " ${SHUNPO_ORANGE}(Initial)${SHUNPO_RESET}"
         fi
+        printf '\n'
 
         if [[ $total_child_dirs -eq 0 ]]; then
             if [[ $is_start_dir -eq 1 ]]; then
@@ -406,7 +439,7 @@ function shunpo_jump_to_child_dir() {
         else
             # Print child directories.
             for ((i = start_index; i < end_index; i++)); do
-                printf '%s\n' "[${SHUNPO_BOLD}${SHUNPO_ORANGE}${SHUNPO_SELECTION_KEYS:$((i - start_index)):1}${SHUNPO_RESET}] ${child_dirs[i]#"$selected_path"}"
+                shunpo_print_item "$((i - start_index))" "${child_dirs[i]}" leaf
             done
 
             if [ $last_page -gt 1 ]; then
@@ -518,11 +551,15 @@ function shunpo_cleanup() {
     unset SHUNPO_CONFIG_DIR
     unset SHUNPO_CONFIG_FILE
     unset SHUNPO_SELECTION_KEYS
+    unset SHUNPO_ASCII_HEADERS
     IFS=$' \t\n' # Restore IFS to default.
     unset shunpo_selected_dir
     unset shunpo_selected_bookmark_index
 
     # Clean up functions.
+    unset -f shunpo_print_header
+    unset -f shunpo_print_path
+    unset -f shunpo_print_item
     unset -f shunpo_interact_bookmarks
     unset -f shunpo_add_space
     unset -f shunpo_clear_output

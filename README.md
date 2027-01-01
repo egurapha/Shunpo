@@ -75,6 +75,8 @@ SHUNPO_SELECTION_KEYS="asdfghjkl;"
 
 **Note:** CLI arguments (e.g., `sg 3`, `sj 1`) always use numeric indices 0-9, regardless of your custom keys.
 
+Menu headers use `Shunpo «Go»` in UTF-8 terminals and fall back to `Shunpo <Go>` in other locales or when `TERM=dumb`. If your font lacks `« »`, add `SHUNPO_ASCII_HEADERS=1` to `~/.config/shunpo/config` to use single angle brackets in every menu.
+
 Uninstalling
 ----
 Run `./uninstall.sh` to remove Shunpo from both shells. This also deletes your bookmarks and Shunpo configuration.
