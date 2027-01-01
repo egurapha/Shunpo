@@ -38,15 +38,12 @@ if [[ -z $shunpo_selected_dir ]]; then
     fi
     return 1
 
-elif [[ -d $shunpo_selected_dir ]]; then
-    if cd "$shunpo_selected_dir"; then
-        printf '%s\n' "${SHUNPO_GREEN}${SHUNPO_BOLD}Changed to:${SHUNPO_RESET} $shunpo_selected_dir"
-    else
-        printf '%s\n' "${SHUNPO_RED}${SHUNPO_BOLD}Directory does not exist:${SHUNPO_RESET} $shunpo_selected_dir"
-    fi
-
+elif [[ -d $shunpo_selected_dir ]] && cd -- "$shunpo_selected_dir"; then
+    printf '%s\n' "${SHUNPO_GREEN}${SHUNPO_BOLD}Changed to:${SHUNPO_RESET} $shunpo_selected_dir"
 else
     printf '%s\n' "${SHUNPO_RED}${SHUNPO_BOLD}Directory does not exist:${SHUNPO_RESET} $shunpo_selected_dir"
+    shunpo_cleanup
+    return 1
 fi
 
 shunpo_cleanup

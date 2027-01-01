@@ -21,25 +21,22 @@ teardown() {
     ./uninstall.sh
 }
 
-@test "Test Install." {
-    [ -e "${SHUNPO_DIR}/shunpo_cmd" ] && assert_success
-    [ "$(echo $SHUNPO_DIR)" = "${SHUNPO_DIR}" ] && assert_success
-    [ -e "${SHUNPO_DIR}/functions.sh" ] && assert_success
-    [ -e "${SHUNPO_DIR}/colors.sh" ] && assert_success
-    [ -e "${SHUNPO_DIR}/add_bookmark.sh" ] && assert_success
-    [ -e "${SHUNPO_DIR}/go_to_bookmark.sh" ] && assert_success
-    [ -e "${SHUNPO_DIR}/remove_bookmark.sh" ] && assert_success
-    [ -e "${SHUNPO_DIR}/list_bookmarks.sh" ] && assert_success
-    [ -e "${SHUNPO_DIR}/clear_bookmarks.sh" ] && assert_success
-    [ -e "${SHUNPO_DIR}/jump_to_parent.sh" ] && assert_success
-    [ -e "${SHUNPO_DIR}/jump_to_child.sh" ] && assert_success
-    run declare -F sb && assert_success
-    run declare -F sg && assert_success
-    run declare -F sr && assert_success
-    run declare -F sl && assert_success
-    run declare -F sc && assert_success
-    run declare -F sj && assert_success
-    run declare -F sd && assert_success
+@test "Bash installation copies the scripts and defines all seven commands." {
+    assert_equal "$SHUNPO_DIR" "$XDG_DATA_HOME/shunpo"
+    assert [ -f "$SHUNPO_DIR/shunpo_cmd" ]
+    for script in "$working_dir"/src/*.sh; do
+        assert cmp "$script" "$SHUNPO_DIR/scripts/${script##*/}"
+    done
+    for cmd in sb sg sr sl sc sj sd; do
+        assert declare -F "$cmd"
+    done
+}
+
+@test "sg fails if the bookmarked directory has been deleted." {
+    printf '%s\n' "$HOME/missing" >"$SHUNPO_DIR/.shunpo_bookmarks"
+    run sg 0
+    assert_failure
+    assert_output --partial 'Directory does not exist'
 }
 
 @test "Test Add Bookmark." {

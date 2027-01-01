@@ -7,6 +7,8 @@ else
 fi
 
 function setup_env {
+    export SHELL=/bin/bash
+    unset ZDOTDIR
     HOME=${SHUNPO_TEST_DIR}/home
     mkdir -p "$HOME"
     XDG_DATA_HOME=${SHUNPO_TEST_DIR}/home/.local/share

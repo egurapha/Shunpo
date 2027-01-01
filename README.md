@@ -7,7 +7,7 @@
 </div>
 
 ----
-Shunpo is a minimalist bash tool that tries to make directory navigation in terminal just a little bit faster by providing a simple system to manage bookmarks and jump to directories with only a few keystrokes.
+Shunpo is a minimalist shell tool for bookmarking directories and jumping between them with a few keystrokes.
 If you frequently need to use commands like `cd`, `pushd`, or `popd`, Shunpo is for you.  
 
 ![Powered by 🍵](https://img.shields.io/badge/Powered%20by-%F0%9F%8D%B5-blue?style=flat-square)
@@ -18,11 +18,20 @@ If you frequently need to use commands like `cd`, `pushd`, or `popd`, Shunpo is 
 
 Requirements
 ----
-Bash 3.2 or newer.
+Shunpo supports Bash and zsh. Both require Bash 3.2 or newer. In zsh, Shunpo runs its menus in Bash and changes directories in your current zsh session.
 
 Installation
 ----
-Run `install.sh && source ~/.bashrc`. For nix, click [here](nix/NixREADME.md).
+Run `./install.sh` and choose the installation directory. Select **Bash**, **zsh**, or **both**. Press Enter to use your login shell. Both shells share bookmarks and selection keys.
+
+Open a new terminal or run the command for your shell.
+
+| Shell | Reload command |
+| --- | --- |
+| Bash | `source ~/.bashrc` |
+| zsh | `source "${ZDOTDIR:-$HOME}/.zshrc"` |
+
+To add another shell later, rerun `./install.sh` and choose **both**. Your bookmarks and settings are preserved. See the [Nix instructions](nix/NixREADME.md) for Nix installs.
 
 Tutorial
 ----
@@ -68,5 +77,9 @@ SHUNPO_SELECTION_KEYS="asdfghjkl;"
 
 Uninstalling
 ----
-Run `uninstall.sh`
+Run `./uninstall.sh` to remove Shunpo from both shells. This also deletes your bookmarks and Shunpo configuration.
+
+Testing
+----
+Install [Bats](https://github.com/bats-core/bats-core) and zsh, then run `bats tests/` for both suites. To run only the zsh integration tests, use `bats tests/test_zsh.bats`.
 
