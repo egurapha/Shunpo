@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 set -e
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-source "$ROOT/shell_setup.sh"
+source "$ROOT/scripts/shell_setup.sh"
 
 read -r -p "Installation directory [default: $PREVIOUS_DIR]: " user_input || :
 INSTALL_DIR=${user_input:-"$PREVIOUS_DIR"}
+case "$INSTALL_DIR" in
+    \~) INSTALL_DIR="$HOME" ;;
+    \~/*) INSTALL_DIR="$HOME/${INSTALL_DIR#*/}" ;;
+esac
 
 default_shell=bash
 if [[ ${SHELL##*/} == zsh ]]; then
@@ -26,7 +30,7 @@ done
 
 mkdir -p "$INSTALL_DIR/scripts" "$DATA_DIR" "$CONFIG_DIR"
 INSTALL_DIR=$(cd "$INSTALL_DIR" && pwd)
-cp "$ROOT"/src/*.sh "$INSTALL_DIR/scripts/"
+install -m 755 "$ROOT"/src/*.sh "$INSTALL_DIR/scripts/"
 printf 'export SHUNPO_DIR=%q\nsource "$SHUNPO_DIR/scripts/commands.sh"\n' "$INSTALL_DIR" >"$INSTALL_DIR/shunpo_cmd"
 
 if [[ ! -f "$CONFIG_DIR/config" ]]; then
@@ -42,6 +46,9 @@ fi
 if [[ $shells == bash || $shells == both ]]; then
     update_startup "$BASHRC" install
     printf 'Bash: source %q\n' "$BASHRC"
+elif [[ $INSTALL_DIR != "$PREVIOUS_DIR" ]]; then
+    # Keep existing integrations on the same copy without enabling new ones.
+    update_startup "$BASHRC" relocate
 fi
 if [[ $shells == zsh || $shells == both ]]; then
     if [[ -n $PREVIOUS_ZSHRC && $PREVIOUS_ZSHRC != "$ZSHRC" ]]; then
@@ -50,6 +57,8 @@ if [[ $shells == zsh || $shells == both ]]; then
     update_startup "$ZSHRC" install
     PREVIOUS_ZSHRC="$ZSHRC"
     printf 'zsh: source %q\n' "$ZSHRC"
+elif [[ $INSTALL_DIR != "$PREVIOUS_DIR" && -n $PREVIOUS_ZSHRC ]]; then
+    update_startup "$PREVIOUS_ZSHRC" relocate
 fi
 printf '%s\n' "$INSTALL_DIR" "$PREVIOUS_ZSHRC" >"$DATA_DIR/.install_dir"
 printf 'Installed Shunpo. Run the matching command above or open a new terminal.\n'

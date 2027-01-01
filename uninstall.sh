@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -e
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-source "$ROOT/shell_setup.sh"
+source "$ROOT/scripts/shell_setup.sh"
 
 if [[ ! -f "$PREVIOUS_DIR/shunpo_cmd" || ! -f "$PREVIOUS_DIR/scripts/functions.sh" ]]; then
     printf 'No Shunpo installation found.\n' >&2

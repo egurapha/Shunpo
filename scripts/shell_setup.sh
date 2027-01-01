@@ -39,7 +39,7 @@ update_startup() {
         fi
         printf '%s\n' "$line"
     done <"$rc" >"$tmp"
-    if [[ $action == install ]]; then
+    if [[ $action == install || ($action == relocate && $matched == true) ]]; then
         printf 'source %q # Shunpo\n' "$INSTALL_DIR/shunpo_cmd" >>"$tmp"
     fi
     # Preserve existing permissions and symlinks.

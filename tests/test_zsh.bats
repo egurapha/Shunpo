@@ -73,6 +73,23 @@ setup() {
     refute [ -e "$ZDOTDIR/.zshrc" ]
 }
 
+@test "moving an existing install keeps both configured shells on the same copy" {
+    printf '\nboth\nn\n' | ./install.sh
+    printf '%s\n' "$HOME/parent" >"$bookmarks"
+    for shell in bash zsh; do
+        printf '~/new %s\n%s\n\n' "$shell" "$shell" | ./install.sh
+        for interpreter in /bin/bash zsh; do
+            rc="$HOME/.bashrc"
+            [[ $interpreter == zsh ]] && rc="$ZDOTDIR/.zshrc"
+            run "$interpreter" -c 'source "$1" && [[ $SHUNPO_DIR == "$2" ]] && sg 0 && [[ $PWD == "$HOME/parent" ]]' shunpo "$rc" "$HOME/new $shell"
+            assert_success
+        done
+    done
+    ./uninstall.sh
+    refute [ -s "$HOME/.bashrc" ]
+    refute [ -s "$ZDOTDIR/.zshrc" ]
+}
+
 @test "zsh can add, list, visit, remove, and clear bookmarks" {
     printf '\n2\n' | ./install.sh
     run zsh -fc '

@@ -25,12 +25,20 @@ teardown() {
 @test "Bash installation copies the scripts and defines all seven commands." {
     assert_equal "$SHUNPO_DIR" "$XDG_DATA_HOME/shunpo"
     assert [ -f "$SHUNPO_DIR/shunpo_cmd" ]
+    refute [ -e "$SHUNPO_DIR/scripts/shell_setup.sh" ]
     for script in "$working_dir"/src/*.sh; do
         assert cmp "$script" "$SHUNPO_DIR/scripts/${script##*/}"
+        assert [ -x "$SHUNPO_DIR/scripts/${script##*/}" ]
     done
     for cmd in sb sg sr sl sc sj sd; do
         assert declare -F "$cmd"
     done
+}
+
+@test "Reinstalling restores executable scripts from outside the repository." {
+    chmod a-x "$SHUNPO_DIR/scripts/navigate.sh"
+    printf '\nbash\n\n' | "$working_dir/install.sh"
+    assert [ -x "$SHUNPO_DIR/scripts/navigate.sh" ]
 }
 
 @test "sg fails if the bookmarked directory has been deleted." {
