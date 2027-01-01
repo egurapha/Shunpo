@@ -28,15 +28,15 @@ teardown() {
     cd ${SHUNPO_TEST_DIR}/1/2/3/4.2
 
     # Check expected success and failures.
-    run sj 1 >/dev/null && assert_success
+    run sj s >/dev/null && assert_success
     run sj -3 >/dev/null && assert_failure
     run sj "b" >/dev/null && assert_failure
 
     # Check that post-jump directories are correct.
-    sj 1 >/dev/null
+    sj s >/dev/null
     assert_equal $(pwd) "${SHUNPO_TEST_DIR}/1/2/3"
 
-    sg 2 >/dev/null
+    sg d >/dev/null
     assert_equal $(pwd) "${SHUNPO_TEST_DIR}/1/2"
 }
 
@@ -45,7 +45,7 @@ teardown() {
     mkdir "second" "first child"
 
     # Select the first child and press Enter, answering both cursor queries.
-    sd <<<$'\033[1;1R0\033[1;1R' >"$BATS_TEST_TMPDIR/menu"
+    sd <<<$'\033[1;1Ra\033[1;1R' >"$BATS_TEST_TMPDIR/menu"
     assert_equal "$PWD" "$BATS_TEST_TMPDIR/first child"
     assert grep -q "No Child Directories" "$BATS_TEST_TMPDIR/menu"
 }

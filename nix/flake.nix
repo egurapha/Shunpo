@@ -44,8 +44,8 @@ if [ ! -f "$SHUNPO_CONFIG_FILE" ]; then
 # Shunpo Configuration
 # Selection keys (exactly 10 characters, one per menu item)
 # Reserved keys that cannot be used: n, p, b
-# Note: CLI arguments (e.g., sg 3, sj 1) always use numeric indices 0-9
-SHUNPO_SELECTION_KEYS="0123456789"
+# sg, sr, and sj accept these same keys for the first page.
+SHUNPO_SELECTION_KEYS="asdfghjkl;"
 CONFIG_EOF
 fi
 unset SHUNPO_CONFIG_DIR SHUNPO_CONFIG_FILE
@@ -80,11 +80,11 @@ INIT_EOF
             "$shell" -c '
               source "$init" &&
               cd "$HOME/parent/first child" && sb && sl &&
-              sj 1 && [[ "$PWD" == "$HOME/parent" ]] &&
+              sj s && [[ "$PWD" == "$HOME/parent" ]] &&
               sg && [[ "$PWD" == "$HOME/parent/first child" ]] &&
-              sj 1 && sd && [[ "$PWD" == "$HOME/parent/first child" ]] &&
-              sr 0 && sb && sc
-            ' <<<"''${cursor}0''${cursor}0''${cursor}0$cursor" >menu.log || {
+              sj s && sd && [[ "$PWD" == "$HOME/parent/first child" ]] &&
+              sr a && sb && sc
+            ' <<<"''${cursor}a''${cursor}a''${cursor}a$cursor" >menu.log || {
               cat menu.log
               exit 1
             }

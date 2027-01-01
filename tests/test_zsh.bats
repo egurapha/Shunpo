@@ -36,15 +36,15 @@ setup() {
     # Migrating a Bash install must not duplicate its original startup entries.
     printf 'source "%s/shunpo/shunpo_cmd"\nexport SHUNPO_DIR=%s/shunpo\n' "$XDG_DATA_HOME" "$XDG_DATA_HOME" >>"$HOME/.bashrc"
     printf '\nboth\n' | ./install.sh
-    printf 'SHUNPO_SELECTION_KEYS="asdfghjkl;"\n' >"$XDG_CONFIG_HOME/shunpo/config"
+    printf 'SHUNPO_SELECTION_KEYS="0123456789"\n' >"$XDG_CONFIG_HOME/shunpo/config"
     bash -c 'source "$HOME/.bashrc" && cd "$HOME/parent/first child" && sb'
     printf '\n3\n' | ./install.sh
     assert_equal "$(grep -c shunpo_cmd "$HOME/.bashrc")" 1
     assert_equal "$(grep -c shunpo_cmd "$ZDOTDIR/.zshrc")" 1
-    run zsh -fc 'source "$ZDOTDIR/.zshrc" && sg && [[ $PWD == "$HOME/parent/first child" ]]' <<<"${cursor}a"
+    run zsh -fc 'source "$ZDOTDIR/.zshrc" && sg && [[ $PWD == "$HOME/parent/first child" ]]' <<<"${cursor}0"
     assert_success
     assert_output --partial 'Shunpo «Go»'
-    assert_output --partial $'\033[38;5;208ma\033[0m] '
+    assert_output --partial $'\033[38;5;208m0\033[0m] '
     assert_output --partial $'Changed to:\033[0m '"$HOME/parent/first child"
     refute_output --partial -- '-e '
     ./uninstall.sh
@@ -58,7 +58,7 @@ setup() {
     printf '%s\ninvalid\nzsh\n' "$HOME/my shunpo" | ./install.sh
     assert [ -f "$HOME/my shunpo/shunpo_cmd" ]
     assert_equal "$(cat "$HOME/.bashrc")" 'return 9'
-    run zsh -fc 'source "$HOME/my shunpo/shunpo_cmd" && cd "$HOME/parent" && sj 1 && [[ $PWD == "$HOME" ]]'
+    run zsh -fc 'source "$HOME/my shunpo/shunpo_cmd" && cd "$HOME/parent" && sj s && [[ $PWD == "$HOME" ]]'
     assert_success
     ./uninstall.sh
     refute [ -e "$HOME/my shunpo" ]
@@ -81,7 +81,7 @@ setup() {
         for interpreter in /bin/bash zsh; do
             rc="$HOME/.bashrc"
             [[ $interpreter == zsh ]] && rc="$ZDOTDIR/.zshrc"
-            run "$interpreter" -c 'source "$1" && [[ $SHUNPO_DIR == "$2" ]] && sg 0 && [[ $PWD == "$HOME/parent" ]]' shunpo "$rc" "$HOME/new $shell"
+            run "$interpreter" -c 'source "$1" && [[ $SHUNPO_DIR == "$2" ]] && sg a && [[ $PWD == "$HOME/parent" ]]' shunpo "$rc" "$HOME/new $shell"
             assert_success
         done
     done
@@ -95,9 +95,9 @@ setup() {
     run zsh -fc '
         source "$ZDOTDIR/.zshrc" || exit 1
         cd "$HOME/parent/first child" && sb && cd .. && sb || exit 1
-        sl && sg 0 && [[ $PWD == "$HOME/parent/first child" ]] || exit 1
-        sr 0 && sg 0 && [[ $PWD == "$HOME/parent" ]] && sc
-    ' <<<"${cursor}0"
+        sl && sg a && [[ $PWD == "$HOME/parent/first child" ]] || exit 1
+        sr a && sg a && [[ $PWD == "$HOME/parent" ]] && sc
+    ' <<<"${cursor}a"
     assert_success
     assert_output --partial 'Shunpo «Bookmarks»'
     assert_output --partial 'Removed bookmark'
@@ -105,9 +105,8 @@ setup() {
     refute [ -e "$bookmarks" ]
 }
 
-@test "zsh supports interactive parent, child, back, and Enter with custom keys" {
+@test "zsh supports interactive parent, child, back, and Enter with default keys" {
     printf '\nzsh\n' | ./install.sh
-    printf 'SHUNPO_SELECTION_KEYS="asdfghjkl;"\n' >"$XDG_CONFIG_HOME/shunpo/config"
     run zsh -fc '
         source "$ZDOTDIR/.zshrc" && cd "$HOME/parent/second" || exit 1
         sj && [[ $PWD == "$HOME/parent" ]] || exit 1
@@ -125,8 +124,8 @@ setup() {
     run zsh -fc '
         source "$ZDOTDIR/.zshrc" || exit 1
         initial=$PWD
-        sg 1 && exit 1
-        sg 9 && exit 1
+        sg s && exit 1
+        sg l && exit 1
         sg x && exit 1
         sj 999 && exit 1
         sg && exit 1
@@ -145,7 +144,7 @@ setup() {
         mkdir "$HOME/dir $i"
         printf '%s\n' "$HOME/dir $i" >>"$bookmarks"
     done
-    run zsh -fc 'source "$HOME/.zshrc" && sg && [[ $PWD == "$HOME/dir 10" ]]' <<<"${cursor}n${cursor}p${cursor}n${cursor}0"
+    run zsh -fc 'source "$HOME/.zshrc" && sg && [[ $PWD == "$HOME/dir 10" ]]' <<<"${cursor}n${cursor}p${cursor}n${cursor}a"
     assert_success
     assert_output --partial '[2 / 2]'
 }
@@ -158,7 +157,7 @@ setup() {
         printf '%s\nboth\n' "$HOME/shunpo 茶" | ./install.sh
     done
     assert_equal "$(grep -c shunpo_cmd "$ZDOTDIR/.zshrc")" 1
-    run zsh -fc 'source "$ZDOTDIR/.zshrc" && cd "$HOME/parent" && sj 1 && [[ $PWD == "$HOME" ]]'
+    run zsh -fc 'source "$ZDOTDIR/.zshrc" && cd "$HOME/parent" && sj s && [[ $PWD == "$HOME" ]]'
     assert_success
     env -u ZDOTDIR ./uninstall.sh
     assert [ -L "$ZDOTDIR/.zshrc" ]

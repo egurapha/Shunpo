@@ -18,7 +18,7 @@ If you frequently need to use commands like `cd`, `pushd`, or `popd`, Shunpo is 
 
 Requirements
 ----
-Shunpo supports Bash and zsh. Both require Bash 3.2 or newer. In zsh, Shunpo runs its menus in Bash and changes directories in your current zsh session.
+Shunpo works in Bash and zsh. Both require Bash 3.2 or newer.
 
 Installation
 ----
@@ -40,42 +40,27 @@ Click [here](https://www.youtube.com/watch?v=TN66A3MPo50) for a video tutorial.
 
 Commands
 ----
-#### Bookmarking:
-`sb`: Add the current directory to bookmarks.  
-`sg`, `sg [#]` : Go to a bookmark.  
-`sr`, `sr [#]` : Remove a bookmark.  
-`sl`: List all bookmarks.  
-`sc`: Clear all bookmarks.   
+| Command | Action |
+| --- | --- |
+| `sb` | Bookmark the current directory |
+| `sl` | List bookmarks |
+| `sg [key]` | Go to a bookmark |
+| `sr [key]` | Remove a bookmark |
+| `sc` | Clear all bookmarks |
+| `sj [key]` | Jump to an ancestor |
+| `sd` | Browse child directories |
 
-#### Navigation:
-`sj`, `sj [#]`: "Jump" up to a parent directory.  
-`sd`: "Dive" down to a child directory.
+### Selection
 
-#### Selection:
-`0~9`: Select an option.  
-`n`: Next page.  
-`p`: Previous page.  
-`b`: Move selection back to parent directory. (For `sd` only.)  
-`Enter`: Navigate to selected directory (For `sd` only.)
+Press the key beside an entry. The default keys are `asdfghjkl;`. Use `n` and `p` to change pages. In `sd`, press `b` to go back and **Enter** to open the selected directory.
+
+Pass a first-page key to `sg`, `sr`, or `sj` to skip the menu. With the default keys, `sg a` opens the first bookmark and `sj s` goes up one level. Quote punctuation as in `sg ';'`.
 
 Customization
 ----
-You can customize the selection keys by editing the config file at `~/.config/shunpo/config`:
+Edit `~/.config/shunpo/config` to change your keys. For example, to use numbers, set `SHUNPO_SELECTION_KEYS="0123456789"`.
 
-```bash
-# Selection keys (exactly 10 characters, one per menu item)
-SHUNPO_SELECTION_KEYS="asdfghjkl;"
-```
-
-**Rules:**
-- Must be exactly 10 characters (one for each menu item).
-- Cannot contain `n`, `p`, or `b` (reserved for navigation).
-- No duplicate characters allowed.
-- Invalid configs fall back to the default `0123456789`.
-
-**Note:** CLI arguments (e.g., `sg 3`, `sj 1`) always use numeric indices 0-9, regardless of your custom keys.
-
-Menu headers use `Shunpo «Go»` in UTF-8 terminals and fall back to `Shunpo <Go>` in other locales or when `TERM=dumb`. If your font lacks `« »`, add `SHUNPO_ASCII_HEADERS=1` to `~/.config/shunpo/config` to use single angle brackets in every menu.
+Choose 10 unique characters excluding `n`, `p`, and `b`. Invalid settings fall back to `asdfghjkl;`.
 
 Uninstalling
 ----

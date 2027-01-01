@@ -43,7 +43,7 @@ teardown() {
 
 @test "sg fails if the bookmarked directory has been deleted." {
     printf '%s\n' "$HOME/missing" >"$SHUNPO_DIR/.shunpo_bookmarks"
-    run sg 0
+    run sg a
     assert_failure
     assert_output --partial 'Directory does not exist'
 }
@@ -68,34 +68,34 @@ teardown() {
     make_directories 1
 
     # Check sg behavior.
-    run sg 3 && assert_success
-    sg 3 >/dev/null && echo $(pwd) #&& assert_success
+    run sg f && assert_success
+    sg f >/dev/null && echo $(pwd) #&& assert_success
     assert_equal $(pwd) "${SHUNPO_TEST_DIR}/1/2/3"
 
-    run sg 2 && assert_success
-    sg 2 >/dev/null && echo $(pwd) #&& assert_success
+    run sg d && assert_success
+    sg d >/dev/null && echo $(pwd) #&& assert_success
     assert_equal $(pwd) "${SHUNPO_TEST_DIR}/1/2"
 
-    run sg 7 && assert_failure
+    run sg k && assert_failure
     run sg "b" && assert_failure
 }
 
 @test "sg loads the bookmark menu in system Bash with POSIX mode enabled." {
     printf '%s\n' "$HOME" >"$SHUNPO_DIR/.shunpo_bookmarks"
 
-    # Supply the terminal cursor position, then select bookmark 0.
-    run /bin/bash --posix -O xpg_echo -c 'source "$SHUNPO_DIR/shunpo_cmd" && sg && [[ $PWD == "$HOME" ]]' <<<$'\033[1;1R0'
+    # Supply the terminal cursor position, then select the first bookmark with a.
+    run /bin/bash --posix -O xpg_echo -c 'source "$SHUNPO_DIR/shunpo_cmd" && sg && [[ $PWD == "$HOME" ]]' <<<$'\033[1;1Ra'
     assert_success
     refute_output --partial -- '-e '
     assert_output --partial $'\033[36mShunpo «Go»\033[0m'
-    assert_output --partial $'0\033[0m] \033[1m\033[37m~\033[0m'
+    assert_output --partial $'a\033[0m] \033[1m\033[37m~\033[0m'
     assert_output --partial $'Changed to:\033[0m '"$HOME"
 }
 
 @test "Bookmark menus shorten only home paths and highlight the final component." {
     local file="$SHUNPO_DIR/.shunpo_bookmarks"
     printf '%s\n' "$HOME/Projects/work/My App" "$HOME-other/Projects/My App" / >"$file"
-    run sl <<<$'\033[1;1R0'
+    run sl <<<$'\033[1;1Ra'
     assert_success
     assert_output --partial 'Shunpo «Bookmarks»'
     assert_output --partial $'\033[38;5;245m~/Projects/work/\033[0m\033[1m\033[37mMy App\033[0m'
@@ -103,7 +103,7 @@ teardown() {
     assert_output --partial $'\033[1m\033[37m/\033[0m'
     refute_output --partial '[1 / 1]'
 
-    run sr <<<$'\033[1;1R0'
+    run sr <<<$'\033[1;1Ra'
     assert_success
     assert_output --partial 'Shunpo «Remove»'
     assert_output --partial $'Removed bookmark:\033[0m '"$HOME/Projects/work/My App"
@@ -112,12 +112,12 @@ teardown() {
 
 @test "Headers fall back to single angle brackets for non-UTF-8 locales and ASCII settings." {
     printf '%s\n' "$HOME" >"$SHUNPO_DIR/.shunpo_bookmarks"
-    run env LC_ALL=C "$SHUNPO_DIR/scripts/list_bookmarks.sh" <<<$'\033[1;1R0'
+    run env LC_ALL=C "$SHUNPO_DIR/scripts/list_bookmarks.sh" <<<$'\033[1;1Ra'
     assert_success
     assert_output --partial 'Shunpo <Bookmarks>'
 
     printf 'SHUNPO_ASCII_HEADERS=1\n' >>"$XDG_CONFIG_HOME/shunpo/config"
-    run sg <<<$'\033[1;1R0'
+    run sg <<<$'\033[1;1Ra'
     assert_success
     assert_output --partial 'Shunpo <Go>'
 }
@@ -132,15 +132,15 @@ teardown() {
 
     # Check failure handling.
     run sr -1 >/dev/null && assert_failure
-    run sr 9 >/dev/null && assert_failure
+    run sr ';' >/dev/null && assert_failure
     run sr "c" >/dev/null && assert_failure
 
     # Remove bookmarks and check counts.
-    run sr 1 && assert_success
+    run sr s && assert_success
     num_bookmarks=$(get_num_bookmarks)
     assert_equal "$num_bookmarks" "3"
 
-    run sr 1 && assert_success
+    run sr s && assert_success
     num_bookmarks=$(get_num_bookmarks)
     assert_equal "$num_bookmarks" "2"
 
@@ -149,8 +149,8 @@ teardown() {
     assert_equal "$bookmark3" "$bookmark1"
 
     # Remove until file is removed.
-    run sr 0 && assert_success
-    run sr 0 && assert_success
+    run sr a && assert_success
+    run sr a && assert_success
     refute [ -f ${SHUNPO_DIR}/.shunpo_bookmarks ]
 }
 

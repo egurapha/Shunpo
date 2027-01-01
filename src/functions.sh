@@ -5,11 +5,12 @@ SHUNPO_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/shunpo"
 SHUNPO_CONFIG_FILE="$SHUNPO_CONFIG_DIR/config"
 
 # Menu defaults (can be overridden in config).
-SHUNPO_SELECTION_KEYS="0123456789"
 SHUNPO_ASCII_HEADERS=0
 
 # Load and validate user configuration.
 function shunpo_load_config() {
+    local default_keys="asdfghjkl;"
+    SHUNPO_SELECTION_KEYS="$default_keys"
     if [ -f "$SHUNPO_CONFIG_FILE" ]; then
         local user_keys
         # Source the config to get SHUNPO_SELECTION_KEYS
@@ -19,24 +20,24 @@ function shunpo_load_config() {
         # Validate: exactly 10 characters
         if [ ${#user_keys} -ne 10 ]; then
             printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Warning: SHUNPO_SELECTION_KEYS must be exactly 10 characters. Using defaults.${SHUNPO_RESET}"
-            SHUNPO_SELECTION_KEYS="0123456789"
+            SHUNPO_SELECTION_KEYS="$default_keys"
             return
         fi
 
         # Validate: no reserved keys (n, p, b)
         if [[ $user_keys == *n* ]] || [[ $user_keys == *p* ]] || [[ $user_keys == *b* ]]; then
             printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Warning: SHUNPO_SELECTION_KEYS cannot contain 'n', 'p', or 'b'. Using defaults.${SHUNPO_RESET}"
-            SHUNPO_SELECTION_KEYS="0123456789"
+            SHUNPO_SELECTION_KEYS="$default_keys"
             return
         fi
 
         # Validate: no duplicate characters
-        local seen=""
+        local seen="" i
         for ((i = 0; i < ${#user_keys}; i++)); do
             local char="${user_keys:i:1}"
             if [[ $seen == *"$char"* ]]; then
                 printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Warning: SHUNPO_SELECTION_KEYS cannot contain duplicates. Using defaults.${SHUNPO_RESET}"
-                SHUNPO_SELECTION_KEYS="0123456789"
+                SHUNPO_SELECTION_KEYS="$default_keys"
                 return
             fi
             seen+="$char"
@@ -48,7 +49,7 @@ function shunpo_load_config() {
 
 # Get the index (0-9) for a given key, or return 1 if not found.
 function shunpo_get_key_index() {
-    local key="$1"
+    local key="$1" i
     for ((i = 0; i < ${#SHUNPO_SELECTION_KEYS}; i++)); do
         if [[ ${SHUNPO_SELECTION_KEYS:i:1} == "$key" ]]; then
             echo "$i"
@@ -130,13 +131,15 @@ function shunpo_interact_bookmarks() {
     fi
 
     # If a selection is specified, select it.
+    local key_index
     if [ -n "$2" ]; then
-        if ! [[ $2 =~ ^[0-9]+$ ]]; then
+        if ! key_index=$(shunpo_get_key_index "$2"); then
             printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Invalid Bookmark Selection.${SHUNPO_RESET}"
             return 1
         else
-            if [[ $2 -lt $total_bookmarks ]]; then
-                shunpo_selected_dir="${bookmarks[$2]}"
+            if [[ $key_index -lt $total_bookmarks ]]; then
+                shunpo_selected_bookmark_index=$key_index
+                shunpo_selected_dir="${bookmarks[key_index]}"
                 tput cnorm
                 return 0
             else
@@ -250,15 +253,16 @@ function shunpo_jump_to_parent_dir() {
     total_parents=${#parent_dirs[@]}
 
     # If a selection is specified, select it.
+    local key_index
     if [ -n "$1" ]; then
-        if ! [[ $1 =~ ^[0-9]+$ ]]; then
+        if ! key_index=$(shunpo_get_key_index "$1"); then
             printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Invalid Parent Selection.${SHUNPO_RESET}"
             return 1
         else
-            if [[ $1 -lt $total_parents ]]; then
-                cd "${parent_dirs[$1]}" || return 1
+            if [[ $key_index -lt $total_parents ]]; then
+                cd "${parent_dirs[key_index]}" || return 1
                 tput cnorm
-                printf '%s\n' "${SHUNPO_GREEN}${SHUNPO_BOLD}Changed to:${SHUNPO_RESET} ${parent_dirs[$1]}"
+                printf '%s\n' "${SHUNPO_GREEN}${SHUNPO_BOLD}Changed to:${SHUNPO_RESET} ${parent_dirs[key_index]}"
                 return 0
             else
                 tput cnorm
