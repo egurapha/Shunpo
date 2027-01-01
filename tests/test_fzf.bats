@@ -72,6 +72,63 @@ enable_search() {
     assert_equal "$PWD" "$HOME/first"
 }
 
+@test "shunpo fzf enables search immediately and disables it from outside the checkout" {
+    printf '\nboth\nn\n' | ./install.sh
+    printf 'SHUNPO_SELECTION_KEYS="0123456789"\n' >>"$config"
+    cp "$config" "$HOME/before"
+    printf '%s\n' "$HOME/first" "$HOME/second child" >"$bookmarks"
+    cd "$HOME"
+    for shell in /bin/bash zsh; do
+        command -v "$shell" >/dev/null || continue
+        run "$shell" -c '
+            source "$HOME/$1" &&
+            shunpo fzf <<<y && shunpo &&
+            sg && [[ $PWD == "$HOME/second child" ]] &&
+            shunpo fzf <<<y && sg 0 && [[ $PWD == "$HOME/first" ]]
+        ' shunpo ".${shell##*/}rc" <<<"${cursor}/second"
+        assert_success
+        assert_output --partial "enabled ($HOME/bin/fzf)"
+        assert_output --partial '  /                 Fuzzy search (-f)'
+        assert_output --partial 'fzf search disabled.'
+        assert cmp "$HOME/before" "$config"
+    done
+}
+
+@test "shunpo fzf leaves settings untouched on cancellation and verifies replacement paths" {
+    printf '\nboth\nn\n' | ./install.sh
+    source "$HOME/.bashrc"
+    printf '%s\n' 'touch "$HOME/config-ran"' >>"$config"
+    cp "$config" "$HOME/before"
+    run shunpo fzf extra <<<y
+    assert_failure
+    shunpo fzf </dev/null
+    shunpo fzf <<<$'\n'
+    assert cmp "$HOME/before" "$config"
+    refute [ -e "$HOME/calls" ]
+    shunpo fzf <<<y
+    cp "$config" "$HOME/enabled"
+    shunpo fzf <<<$'n\nn\n/missing\n'
+    assert cmp "$HOME/enabled" "$config"
+    cp "$HOME/bin/fzf" "$HOME/my picker"
+    shunpo fzf <<<$'n\nn\n~/my picker'
+    assert grep -Fx "$HOME/my picker --filter=shunpo-probe" "$HOME/calls"
+    assert_equal "$(grep -c '^SHUNPO_FZF_PATH=' "$config")" 1
+    shunpo fzf <<<y
+    assert cmp "$HOME/before" "$config"
+    refute [ -e "$HOME/config-ran" ]
+}
+
+@test "shunpo fzf accepts a custom path without fzf on PATH or an existing configuration" {
+    without_fzf
+    printf '\nboth\nn\n' | ./install.sh
+    source "$HOME/.bashrc"
+    export XDG_CONFIG_HOME="$HOME/new config"
+    PATH="$HOME/tools" shunpo fzf <<<"$HOME/bin/fzf"
+    run shunpo
+    assert_success
+    assert_output --partial "enabled ($HOME/bin/fzf)"
+}
+
 @test "a stray keystroke before the fzf prompt declines the detected binary without consuming the custom path" {
     cp "$HOME/bin/fzf" "$HOME/my picker"
     for answer in 'n' '\n' ' n ' '\y'; do
@@ -188,9 +245,10 @@ EOF_INPUT
             sd && [[ $PWD == "$HOME/first/child" ]] &&
             sj && [[ $PWD == "$HOME/first" ]] &&
             sr && sg a && [[ $PWD == "$HOME/second child" ]] && sc
-        ' shunpo ".${shell##*/}rc" <<<"${cursor}a${cursor}a${cursor}a${cursor}"$'\n'"${cursor}s${cursor}a"
+        ' shunpo ".${shell##*/}rc" <<<"${cursor}//a${cursor}//a${cursor}//a${cursor}/"$'\n'"${cursor}//s${cursor}//a"
         assert_success
         assert_output --partial 'fzf               disabled'
+        refute_output --partial 'Search>'
         refute_output --partial 'not found'
         refute_output --partial 'Shunpo:'
         refute [ -e "$bookmarks" ]
@@ -198,12 +256,13 @@ EOF_INPUT
 }
 
 check_search_failure() {
-    local message="$1" shell cmd flag input
+    local message="$1" shell cmd flag input flags=(-f)
+    [[ $message == 'fzf search failed' ]] && flags+=('')
     cp "$bookmarks" "$HOME/before"
     for shell in /bin/bash zsh; do
         command -v "$shell" >/dev/null || continue
         for cmd in sg sr sj sd; do
-            for flag in -f ''; do
+            for flag in "${flags[@]}"; do
                 input="$cursor"
                 [[ -n $flag ]] || input+=/
                 run "$shell" -c '
@@ -214,6 +273,7 @@ check_search_failure() {
                 ' shunpo "$cmd" "$flag" <<<"${input}error"
                 assert_success
                 assert_output --partial "$message"
+                assert_output --partial 'shunpo fzf'
                 # A cursor restore and erase after the diagnostic would hide it.
                 [[ ${output##*"$message"} != *"$(tput ed)"* ]]
                 if [[ -z $flag || $message == 'fzf search failed' ]]; then
@@ -225,11 +285,17 @@ check_search_failure() {
     done
 }
 
-@test "disabled search explains both shortcuts and respects a custom slash key" {
+@test "disabled search explains -f, ignores slash on later pages and respects a custom slash key" {
     printf '\nboth\nn\n' | ./install.sh
     source "$HOME/.bashrc"
     printf '%s\n' "$HOME/first" >"$bookmarks"
     check_search_failure 'fzf search is disabled'
+    for i in {2..11}; do
+        mkdir "$HOME/item $i"
+        printf '%s\n' "$HOME/item $i" >>"$bookmarks"
+    done
+    sg <<<"${cursor}n//a"
+    assert_equal "$PWD" "$HOME/item 11"
     printf 'SHUNPO_SELECTION_KEYS="/123456789"\n' >>"$config"
     sg <<<"${cursor}/"
     assert_equal "$PWD" "$HOME/first"
@@ -243,7 +309,7 @@ check_search_failure() {
     export PATH="$HOME/other:$PATH"
     cp "$HOME/calls" "$HOME/install-calls"
     check_search_failure 'cannot run fzf'
-    sg s
+    sg <<<"${cursor}/s"
     assert_equal "$PWD" "$HOME/second child"
     assert cmp "$HOME/calls" "$HOME/install-calls"
 }

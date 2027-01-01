@@ -3,61 +3,6 @@ set -e
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$ROOT/scripts/shell_setup.sh"
 
-verify_fzf() {
-    local binary="$1" version match
-    local -x FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE=''
-    [[ -f $binary && -x $binary ]] || return 1
-    version=$("$binary" --version </dev/null 2>/dev/null) || return 1
-    [[ $version =~ ^[0-9]+\.[0-9]+ ]] || return 1
-    match=$(printf '%s\n' other shunpo-probe | "$binary" --filter=shunpo-probe -i 2>/dev/null) || return 1
-    [[ $match == shunpo-probe ]] || return 1
-    printf 'Verified fzf %s at %s\n' "$version" "$binary"
-}
-
-configure_fzf() {
-    local config="$CONFIG_DIR/config" binary='' detected tmp disable=no
-    if grep -q '^SHUNPO_FZF_PATH=' "$config"; then
-        ask_yes_no 'Change your existing fzf settings?' || return 0
-        if ask_yes_no 'Disable fzf search?'; then
-            disable=yes
-        fi
-    else
-        ask_yes_no 'Enable optional fzf search?' || return 0
-    fi
-
-    if [[ $disable == no ]]; then
-        if detected=$(type -P fzf) && ask_yes_no "Found $detected. Use and test this executable?" --decline-on-invalid; then
-            binary="$detected"
-        fi
-        while true; do
-            if [[ -z $binary ]]; then
-                read -r -p "Path to fzf to test (Enter to skip): " binary || return 0
-                [[ -n $binary ]] || return 0
-            fi
-            case "$binary" in
-                /*) ;;
-                \~/*) binary="$HOME/${binary#*/}" ;;
-                *) binary="$PWD/$binary" ;;
-            esac
-            if verify_fzf "$binary"; then
-                break
-            fi
-            printf 'Could not verify fzf at %s. Try another path.\n' "$binary" >&2
-            binary=
-        done
-    fi
-
-    # Do not execute the user's config during installation.
-    tmp=$(mktemp)
-    awk '!/^SHUNPO_FZF_PATH=/' "$config" >"$tmp"
-    if [[ -n $binary ]]; then
-        printf 'SHUNPO_FZF_PATH=%q\n' "$binary" >>"$tmp"
-        printf 'Press / in sg, sr, sj, or sd to search, or start any of them with -f.\n'
-    fi
-    cat "$tmp" >"$config"
-    rm -f "$tmp"
-}
-
 read -r -p "Installation directory [default: $PREVIOUS_DIR]: " user_input || :
 INSTALL_DIR=${user_input:-"$PREVIOUS_DIR"}
 case "$INSTALL_DIR" in
@@ -101,7 +46,7 @@ if [[ ! -f "$CONFIG_DIR/config" ]]; then
 SHUNPO_SELECTION_KEYS="asdfghjkl;"
 EOF_CONFIG
 fi
-configure_fzf
+"$ROOT/src/configure_fzf.sh" --install
 
 if [[ $shells == bash || $shells == both ]]; then
     update_startup "$BASHRC" install

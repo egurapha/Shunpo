@@ -20,23 +20,6 @@ elif [[ -f $BASHRC ]]; then
     fi
 fi
 
-ask_yes_no() {
-    local answer
-    while true; do
-        printf '%s [y/N] ' "$1" >&2
-        # Distinguish a closed input stream from answering No.
-        IFS= read -r answer || return 2
-        case "$answer" in
-            [Yy] | [Yy][Ee][Ss]) return 0 ;;
-            '' | [Nn] | [Nn][Oo]) return 1 ;;
-            *)
-                [[ ${2:-} == --decline-on-invalid ]] && return 1
-                printf 'Please answer y or n.\n' >&2
-                ;;
-        esac
-    done
-}
-
 update_startup() {
     local rc="$1" action="$2" line tmp matched=false
     if [[ $action == install ]]; then
@@ -77,8 +60,8 @@ remove_shunpo() {
     if [[ $keep_data == no ]]; then
         rm -f "$DATA_DIR/.shunpo_bookmarks" "$CONFIG_DIR/config"
     fi
-    for script in add_bookmark clear_bookmarks colors commands functions go_to_bookmark help \
-        jump_to_child jump_to_parent list_bookmarks navigate remove_bookmark; do
+    for script in add_bookmark clear_bookmarks colors commands configure_fzf functions go_to_bookmark help \
+        jump_to_child jump_to_parent list_bookmarks navigate prompt remove_bookmark; do
         rm -f "$PREVIOUS_DIR/scripts/$script.sh"
     done
     # The setup scripts belong to the checkout when installed in place.

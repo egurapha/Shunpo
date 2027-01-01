@@ -112,11 +112,11 @@ function shunpo_print_item() {
 
 function shunpo_check_fzf() {
     if [[ -z $SHUNPO_FZF_PATH ]]; then
-        printf 'Shunpo: fzf search is disabled. Run ./install.sh to enable it.\n' >&2
+        printf 'Shunpo: fzf search is disabled. Run "shunpo fzf" to enable it.\n' >&2
         return 1
     fi
     if [[ $SHUNPO_FZF_PATH != /* || ! -f $SHUNPO_FZF_PATH || ! -x $SHUNPO_FZF_PATH ]]; then
-        printf 'Shunpo: cannot run fzf at %s. Check SHUNPO_FZF_PATH.\n' "$SHUNPO_FZF_PATH" >&2
+        printf 'Shunpo: cannot run fzf at %s. Run "shunpo fzf" to configure it.\n' "$SHUNPO_FZF_PATH" >&2
         return 1
     fi
 }
@@ -254,7 +254,7 @@ function shunpo_search_paths() {
     shunpo_search_loop "$@" || result=$?
     printf '%s' "$redraw"
     if ((result == 2)); then
-        printf 'Shunpo: fzf search failed. Check SHUNPO_FZF_PATH.\n' >&2
+        printf 'Shunpo: fzf search failed. Run "shunpo fzf" to configure it.\n' >&2
         return 1
     fi
     return "$result"
@@ -357,6 +357,17 @@ function shunpo_search_loop() {
     done
 }
 
+# Read into the caller's local input. Ignore an inactive shortcut without
+# redrawing the menu or discarding a user-defined slash selection key.
+function shunpo_read_menu_key() {
+    while IFS= read -rsn1 input; do
+        if [[ $input != / || $SHUNPO_SELECTION_KEYS == */* ]] || shunpo_check_fzf 2>/dev/null; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 function shunpo_path_menu() {
     local action="$1" search="${2:-}"
     shift 2
@@ -393,7 +404,7 @@ function shunpo_path_menu() {
             printf '%s\n' "${SHUNPO_CYAN}[$((page + 1)) / $pages]${SHUNPO_RESET}"
         fi
 
-        IFS= read -rsn1 input || break
+        shunpo_read_menu_key || break
         if [[ $input == n ]]; then
             ((page + 1 < pages)) && page=$((page + 1))
         elif [[ $input == p ]]; then
@@ -552,7 +563,7 @@ function shunpo_jump_to_child_dir() {
             fi
 
             # Process input.
-            IFS= read -rsn1 input || break
+            shunpo_read_menu_key || break
         fi
 
         if [[ $search == -f || ($input == / && $SHUNPO_SELECTION_KEYS != */*) ]]; then
@@ -702,6 +713,7 @@ function shunpo_cleanup() {
     unset -f shunpo_search_paths
     unset -f shunpo_search_loop
     unset -f shunpo_read_escape_sequence
+    unset -f shunpo_read_menu_key
     unset -f shunpo_format_search_results
     unset -f shunpo_path_menu
     unset -f shunpo_interact_bookmarks

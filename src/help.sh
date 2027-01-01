@@ -4,6 +4,7 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || exit 1
 # Shells opened before an upgrade also forward all shunpo arguments here.
 case "$#:${1:-}" in
     0: | 1:-h | 1:--help) ;;
+    1:fzf) exec "$script_dir/configure_fzf.sh" ;;
     1:uninstall)
         if [[ -f $script_dir/../bin/shunpo_init ]]; then
             printf '%s\n' 'Remove Shunpo through Nix and remove the shunpo_init line from your shell startup files.' \
@@ -17,7 +18,7 @@ case "$#:${1:-}" in
         exec "$script_dir/confirm_uninstall.sh"
         ;;
     *)
-        printf 'Usage  shunpo [-h | --help | uninstall]\n' >&2
+        printf 'Usage  shunpo [-h | --help | fzf | uninstall]\n' >&2
         exit 2
         ;;
 esac
@@ -52,10 +53,14 @@ config="$SHUNPO_CONFIG_FILE"
 if [[ $config == "$HOME/"* ]]; then
     config="~${config#"$HOME"}"
 fi
-if [[ -z $SHUNPO_FZF_PATH ]]; then
-    status=disabled
-elif shunpo_check_fzf 2>/dev/null; then
+key_args='[key]'
+search_args=''
+if shunpo_check_fzf 2>/dev/null; then
     status="enabled ($SHUNPO_FZF_PATH)"
+    key_args='[key | -f]'
+    search_args=' [-f]'
+elif [[ -z $SHUNPO_FZF_PATH ]]; then
+    status=disabled
 else
     status='unavailable'
 fi
@@ -64,11 +69,12 @@ shunpo_print_header
 section 'Commands'
 row sb 'Bookmark here'
 row sl 'List bookmarks'
-row 'sg [key | -f]' 'Go to bookmark'
-row 'sr [key | -f]' 'Remove bookmark'
+row "sg $key_args" 'Go to bookmark'
+row "sr $key_args" 'Remove bookmark'
 row sc 'Clear all bookmarks'
-row 'sj [key | -f]' 'Jump to parent'
-row 'sd [-f]' 'Go to children'
+row "sj $key_args" 'Jump to parent'
+row "sd$search_args" 'Go to children'
+row 'shunpo fzf' 'Configure fuzzy search'
 if [[ -f $script_dir/../bin/shunpo_init ]]; then
     row 'shunpo uninstall' 'Show Nix removal steps'
 else
@@ -79,10 +85,12 @@ section 'Navigation'
 row n 'Next page'
 row p 'Previous page'
 row b 'Back (sd only)'
-if [[ $SHUNPO_SELECTION_KEYS == */* ]]; then
-    row '-f' 'Fuzzy search'
-else
-    row '/' 'Fuzzy search (-f)'
+if [[ -n $search_args ]]; then
+    if [[ $SHUNPO_SELECTION_KEYS == */* ]]; then
+        row '-f' 'Fuzzy search'
+    else
+        row '/' 'Fuzzy search (-f)'
+    fi
 fi
 
 section 'Configuration'

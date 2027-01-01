@@ -24,14 +24,16 @@ setup() {
         assert_success
         assert_output --partial $'«Shunpo»\n[Commands]\n'
         assert_output --partial $'  shunpo uninstall  Remove Shunpo\n[Navigation]\n'
-        assert_output --partial $'[Navigation]\n  n                 Next page\n  p                 Previous page\n  b                 Back (sd only)\n  /                 Fuzzy search (-f)\n[Configuration]'
+        assert_output --partial '  shunpo fzf        Configure fuzzy search'
+        assert_output --partial $'[Navigation]\n  n                 Next page\n  p                 Previous page\n  b                 Back (sd only)\n[Configuration]'
+        refute_output --partial '-f'
         assert_output --partial $'[Configuration]\n  Keys              asdfghjkl;\n  fzf               disabled\n  Config'
         assert_output --partial '~/config dir/shunpo/config'
         for cmd in sg sr sj; do
-            assert_output --partial "  $cmd [key | -f]  "
+            assert_output --partial "  $cmd [key]  "
         done
-        assert_output --partial '  sj [key | -f]     Jump to parent'
-        assert_output --partial '  sd [-f]           Go to children'
+        assert_output --partial '  sj [key]          Jump to parent'
+        assert_output --partial '  sd                Go to children'
         refute_output --partial 'Menu keys'
         refute_output --partial 'sg a'
         refute_output --partial 'sr s'
@@ -78,6 +80,8 @@ CONFIG
     assert_equal "${lines[0]}" '<Shunpo>'
     assert_output --partial '/123456789'
     assert_output --partial '  -f                Fuzzy search'
+    assert_output --partial '  sj [key | -f]     Jump to parent'
+    assert_output --partial '  sd [-f]           Go to children'
     refute_output --partial 'sg /'
     refute_output --partial 'sj 1'
     refute_output --partial '/ or -f'
@@ -87,6 +91,7 @@ CONFIG
     run shunpo --help
     assert_success
     assert_output --partial 'fzf               unavailable'
+    refute_output --partial 'Fuzzy search'
     refute_output --partial "$HOME/my fzf"
     refute_output --partial 'cannot run fzf'
     refute [ -e "$HOME/called" ]

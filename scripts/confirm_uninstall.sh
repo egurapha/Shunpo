@@ -3,6 +3,7 @@ set -e
 
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$script_dir/shell_setup.sh"
+source "$script_dir/prompt.sh"
 
 # A shell opened before a reinstall may still point at an older copy.
 if [[ ! -s $DATA_DIR/.install_dir || $PREVIOUS_DIR != "${SHUNPO_DIR:-}" ||

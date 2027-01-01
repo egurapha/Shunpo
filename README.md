@@ -51,6 +51,7 @@ Run `shunpo` to see your commands, selection keys, fzf status, and config path.
 | `sc` | Clear all bookmarks |
 | `sj [key]` | Jump to an ancestor |
 | `sd` | Browse child directories |
+| `shunpo fzf` | Configure fuzzy search |
 | `shunpo uninstall` | Remove Shunpo and optionally delete your data |
 
 ### Selection
@@ -61,7 +62,7 @@ Pass a first-page key to `sg`, `sr`, or `sj` to skip the menu. With the default 
 
 ### Optional fuzzy search
 
-To enable search, choose **yes** during installation and confirm the path to fzf. You can skip this step or rerun `./install.sh` to change the setting.
+Run `shunpo fzf` to enable search, change the executable, or disable search. Confirm the detected fzf or enter its path. Shunpo tests it before saving the setting. Changes take effect immediately.
 
 Press `/` in `sg`, `sr`, `sj`, or `sd` to search across pages. Add `-f` to start in search mode, as in `sg -f`. If `/` is one of your selection keys, use `-f`.
 
@@ -72,8 +73,6 @@ Customization
 Edit `~/.config/shunpo/config` to change your keys. For example, to use numbers, set `SHUNPO_SELECTION_KEYS="0123456789"`.
 
 Choose 10 unique characters excluding `n`, `p`, and `b`. Invalid settings fall back to `asdfghjkl;`. Run `shunpo` to see the reason beside **Keys**.
-
-For a manual or Nix install, set `SHUNPO_FZF_PATH="/absolute/path/to/fzf"` to enable search.
 
 Uninstalling
 ----

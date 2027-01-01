@@ -67,7 +67,7 @@ INIT_EOF
 
       checks = forAllSystems (pkgs: {
         shells = pkgs.runCommand "shunpo-shells" {
-          nativeBuildInputs = [ pkgs.ncurses ];
+          nativeBuildInputs = [ pkgs.ncurses pkgs.fzf ];
         } ''
           export TERM=xterm-256color
           export init=${self.packages.${pkgs.stdenv.hostPlatform.system}.shunpo}/bin/shunpo_init
@@ -82,6 +82,8 @@ INIT_EOF
               source "$init" &&
               shunpo >help.txt && grep -Fxq "[Commands]" help.txt &&
               grep -Fxq "[Navigation]" help.txt && grep -Fxq "[Configuration]" help.txt &&
+              shunpo fzf <<<y && shunpo >help.txt && grep -Fq "enabled (" help.txt &&
+              shunpo fzf <<<y && shunpo >help.txt && grep -Fq "disabled" help.txt &&
               shunpo uninstall </dev/null >removal.txt && grep -q "Nix" removal.txt &&
               test -f "$HOME/.config/shunpo/config" &&
               cd "$HOME/parent/first child" && sb && sl &&
@@ -89,7 +91,7 @@ INIT_EOF
               sg && [[ "$PWD" == "$HOME/parent/first child" ]] &&
               sj s && sd && [[ "$PWD" == "$HOME/parent/first child" ]] &&
               sr a && sb && sc
-            ' <<<"''${cursor}a''${cursor}a''${cursor}a$cursor" >menu.log || {
+            ' <<<"''${cursor}a''${cursor}/a''${cursor}/a$cursor" >menu.log || {
               cat menu.log
               exit 1
             }
