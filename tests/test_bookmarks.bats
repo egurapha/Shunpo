@@ -22,7 +22,7 @@ teardown() {
     ./uninstall.sh
 }
 
-@test "Bash installation copies the scripts and defines all seven commands." {
+@test "Bash installation copies the scripts and defines all eight commands." {
     assert_equal "$SHUNPO_DIR" "$XDG_DATA_HOME/shunpo"
     assert [ -f "$SHUNPO_DIR/shunpo_cmd" ]
     refute [ -e "$SHUNPO_DIR/scripts/shell_setup.sh" ]
@@ -30,7 +30,7 @@ teardown() {
         assert cmp "$script" "$SHUNPO_DIR/scripts/${script##*/}"
         assert [ -x "$SHUNPO_DIR/scripts/${script##*/}" ]
     done
-    for cmd in sb sg sr sl sc sj sd; do
+    for cmd in shunpo sb sg sr sl sc sj sd; do
         assert declare -F "$cmd"
     done
 }
@@ -214,6 +214,7 @@ teardown() {
             for cmd in sc sb sl sd; do
                 "$cmd" --help && exit 1
             done
+            shunpo -h extra && exit 1
             [[ $PWD == "$original" ]]
         ' </dev/null
         assert_success

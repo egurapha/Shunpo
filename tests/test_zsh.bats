@@ -26,7 +26,7 @@ setup() {
     printf '\n\n' | ./install.sh
     refute [ -e "$HOME/.bashrc" ]
     assert [ -f "$ZDOTDIR/.zshrc" ]
-    run zsh -ic 'for cmd in sb sg sr sl sc sj sd; do (( $+functions[$cmd] )) || exit 1; done'
+    run zsh -ic 'for cmd in shunpo sb sg sr sl sc sj sd; do (( $+functions[$cmd] )) || exit 1; done'
     assert_success
 }
 

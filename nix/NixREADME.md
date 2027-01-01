@@ -9,7 +9,7 @@ From the repository root, run
 nix flake check ./nix --no-write-lock-file -L
 ```
 
-This runs all seven packaged commands in Bash and zsh, each with its own temporary home directory. Your shell startup files, bookmarks, and Nix profile stay unchanged.
+This runs all eight packaged commands in Bash and zsh, each with its own temporary home directory. Your shell startup files, bookmarks, and Nix profile stay unchanged.
 
 Building
 ---   

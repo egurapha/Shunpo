@@ -79,6 +79,7 @@ INIT_EOF
             mkdir -p "$HOME/parent/first child"
             "$shell" -c '
               source "$init" &&
+              shunpo >help.txt && grep -Fxq "[Commands]" help.txt && grep -Fxq "[Configuration]" help.txt &&
               cd "$HOME/parent/first child" && sb && sl &&
               sj s && [[ "$PWD" == "$HOME/parent" ]] &&
               sg && [[ "$PWD" == "$HOME/parent/first child" ]] &&
@@ -88,7 +89,7 @@ INIT_EOF
               cat menu.log
               exit 1
             }
-            echo "All seven commands passed in $(basename "$shell")"
+            echo "All eight commands passed in $(basename "$shell")"
           done
           touch "$out"
         '';

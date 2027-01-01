@@ -128,3 +128,4 @@ elif [[ $INSTALL_DIR != "$PREVIOUS_DIR" && -n $PREVIOUS_ZSHRC ]]; then
 fi
 printf '%s\n' "$INSTALL_DIR" "$PREVIOUS_ZSHRC" >"$DATA_DIR/.install_dir"
 printf 'Installed Shunpo. Run the matching command above or open a new terminal.\n'
+printf 'Type shunpo for a quick reference.\n'

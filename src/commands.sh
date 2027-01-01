@@ -9,6 +9,7 @@ _shunpo_navigate() {
     fi
 } 4>&1
 
+shunpo() { "$SHUNPO_DIR/scripts/help.sh" "$@"; }
 sj() { _shunpo_navigate jump_to_parent.sh "$@"; }
 sd() { _shunpo_navigate jump_to_child.sh "$@"; }
 sg() { _shunpo_navigate go_to_bookmark.sh "$@"; }

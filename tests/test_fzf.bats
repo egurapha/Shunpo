@@ -142,6 +142,7 @@ EOF_INPUT
         run env PATH="$HOME/tools" "$(type -P "$shell")" -c '
             command -v fzf && exit 1
             source "$HOME/$1" &&
+            shunpo &&
             cd "$HOME/first" && sb &&
             cd "$HOME/second child" && sb && sl &&
             sg && [[ $PWD == "$HOME/first" ]] &&
@@ -150,6 +151,7 @@ EOF_INPUT
             sr && sg a && [[ $PWD == "$HOME/second child" ]] && sc
         ' shunpo ".${shell##*/}rc" <<<"${cursor}a${cursor}a${cursor}a${cursor}"$'\n'"${cursor}s${cursor}a"
         assert_success
+        assert_output --partial 'fzf            disabled'
         refute_output --partial 'not found'
         refute_output --partial 'Shunpo:'
         refute [ -e "$bookmarks" ]

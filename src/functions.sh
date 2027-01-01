@@ -14,6 +14,7 @@ SHUNPO_FZF_PATH=""
 function shunpo_load_config() {
     local default_keys="asdfghjkl;"
     SHUNPO_SELECTION_KEYS="$default_keys"
+    SHUNPO_KEY_ERROR=""
     if [ -f "$SHUNPO_CONFIG_FILE" ]; then
         local user_keys
         # Source the config to get SHUNPO_SELECTION_KEYS
@@ -22,6 +23,7 @@ function shunpo_load_config() {
 
         # Validate: exactly 10 characters
         if [ ${#user_keys} -ne 10 ]; then
+            SHUNPO_KEY_ERROR="expected 10 keys"
             printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Warning: SHUNPO_SELECTION_KEYS must be exactly 10 characters. Using defaults.${SHUNPO_RESET}"
             SHUNPO_SELECTION_KEYS="$default_keys"
             return
@@ -29,6 +31,7 @@ function shunpo_load_config() {
 
         # Validate: no reserved keys (n, p, b)
         if [[ $user_keys == *n* ]] || [[ $user_keys == *p* ]] || [[ $user_keys == *b* ]]; then
+            SHUNPO_KEY_ERROR="reserved key"
             printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Warning: SHUNPO_SELECTION_KEYS cannot contain 'n', 'p', or 'b'. Using defaults.${SHUNPO_RESET}"
             SHUNPO_SELECTION_KEYS="$default_keys"
             return
@@ -39,6 +42,7 @@ function shunpo_load_config() {
         for ((i = 0; i < ${#user_keys}; i++)); do
             local char="${user_keys:i:1}"
             if [[ $seen == *"$char"* ]]; then
+                SHUNPO_KEY_ERROR="duplicate keys"
                 printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Warning: SHUNPO_SELECTION_KEYS cannot contain duplicates. Using defaults.${SHUNPO_RESET}"
                 SHUNPO_SELECTION_KEYS="$default_keys"
                 return
@@ -71,11 +75,13 @@ SHUNPO_BOOKMARKS_FILE="$SHUNPO_BOOKMARKS_DIR/.shunpo_bookmarks"
 
 function shunpo_print_header() {
     local charset="${LC_ALL:-${LC_CTYPE:-${LANG:-}}}"
-    local label="<$1>"
+    local title="${1:-Shunpo}"
+    local label="<$title>"
     if [[ $SHUNPO_ASCII_HEADERS != 1 && ${TERM:-dumb} != dumb && $charset =~ [Uu][Tt][Ff]-?8 ]]; then
-        label="«$1»"
+        label="«${title}»"
     fi
-    printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_CYAN}Shunpo $label${SHUNPO_RESET}"
+    [[ -n ${1:-} ]] && label="Shunpo $label"
+    printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_CYAN}${label}${SHUNPO_RESET}"
 }
 
 # Format only the display copy. Jump and Dive rows show just one directory.
@@ -680,6 +686,7 @@ function shunpo_cleanup() {
     unset SHUNPO_CONFIG_DIR
     unset SHUNPO_CONFIG_FILE
     unset SHUNPO_SELECTION_KEYS
+    unset SHUNPO_KEY_ERROR
     unset SHUNPO_ASCII_HEADERS
     unset SHUNPO_FZF_PATH
     IFS=$' \t\n' # Restore IFS to default.

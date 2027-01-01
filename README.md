@@ -40,6 +40,8 @@ Click [here](https://www.youtube.com/watch?v=TN66A3MPo50) for a video tutorial.
 
 Commands
 ----
+Run `shunpo` to see your commands, selection keys, fzf status, and config path.
+
 | Command | Action |
 | --- | --- |
 | `sb` | Bookmark the current directory |
@@ -68,7 +70,7 @@ Customization
 ----
 Edit `~/.config/shunpo/config` to change your keys. For example, to use numbers, set `SHUNPO_SELECTION_KEYS="0123456789"`.
 
-Choose 10 unique characters excluding `n`, `p`, and `b`. Invalid settings fall back to `asdfghjkl;`.
+Choose 10 unique characters excluding `n`, `p`, and `b`. Invalid settings fall back to `asdfghjkl;`. Run `shunpo` to see the reason beside **Keys**.
 
 For a manual or Nix install, set `SHUNPO_FZF_PATH="/absolute/path/to/fzf"` to enable search.
 

@@ -13,7 +13,7 @@ if [[ -n $PREVIOUS_ZSHRC ]]; then
     update_startup "$PREVIOUS_ZSHRC" uninstall
 fi
 rm -f "$PREVIOUS_DIR/shunpo_cmd" "$DATA_DIR/.install_dir" "$DATA_DIR/.shunpo_bookmarks" "$CONFIG_DIR/config"
-for script in add_bookmark clear_bookmarks colors commands functions go_to_bookmark \
+for script in add_bookmark clear_bookmarks colors commands functions go_to_bookmark help \
     jump_to_child jump_to_parent list_bookmarks navigate remove_bookmark; do
     rm -f "$PREVIOUS_DIR/scripts/$script.sh"
 done
