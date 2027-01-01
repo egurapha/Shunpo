@@ -8,7 +8,7 @@ SHUNPO_TTY_STATE=""
 
 # Menu defaults (can be overridden in config).
 SHUNPO_ASCII_HEADERS=0
-SHUNPO_FZF_PATH=""
+SHUNPO_FZF_PATH=auto
 
 # Load and validate user configuration.
 function shunpo_load_config() {
@@ -69,6 +69,18 @@ function shunpo_get_key_index() {
 # Load configuration on source.
 shunpo_load_config
 
+# Resolve the default for each command, without running fzf or saving its path.
+# An explicit empty path disables search, even after a reinstall.
+SHUNPO_FZF_MODE=custom
+if [[ $SHUNPO_FZF_PATH == auto ]]; then
+    SHUNPO_FZF_MODE=auto
+    source "${BASH_SOURCE[0]%/*}/configure_fzf.sh"
+    SHUNPO_FZF_PATH=$(shunpo_detect_fzf) || SHUNPO_FZF_PATH=''
+    unset -f shunpo_detect_fzf
+elif [[ -z $SHUNPO_FZF_PATH ]]; then
+    SHUNPO_FZF_MODE=disabled
+fi
+
 # Default Bookmarks Path.
 SHUNPO_BOOKMARKS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/shunpo"
 SHUNPO_BOOKMARKS_FILE="$SHUNPO_BOOKMARKS_DIR/.shunpo_bookmarks"
@@ -126,7 +138,11 @@ function shunpo_print_item() {
 }
 
 function shunpo_check_fzf() {
-    if [[ -z $SHUNPO_FZF_PATH ]]; then
+    if [[ $SHUNPO_FZF_MODE == auto && -z $SHUNPO_FZF_PATH ]]; then
+        printf 'Shunpo: fzf not found. Install fzf or run "shunpo fzf --path".\n' >&2
+        return 1
+    fi
+    if [[ $SHUNPO_FZF_MODE == disabled ]]; then
         printf 'Shunpo: fzf search is disabled. Run "shunpo fzf" to enable it.\n' >&2
         return 1
     fi
@@ -730,7 +746,7 @@ function shunpo_cleanup() {
     unset SHUNPO_SELECTION_KEYS
     unset SHUNPO_KEY_ERROR
     unset SHUNPO_ASCII_HEADERS
-    unset SHUNPO_FZF_PATH
+    unset SHUNPO_FZF_PATH SHUNPO_FZF_MODE
     IFS=$' \t\n' # Restore IFS to default.
     unset shunpo_selected_dir
     unset shunpo_selected_bookmark_index

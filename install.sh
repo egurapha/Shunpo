@@ -73,7 +73,6 @@ if [[ ! -f "$CONFIG_DIR/config" ]]; then
 SHUNPO_SELECTION_KEYS="asdfghjkl;"
 EOF_CONFIG
 fi
-"$ROOT/src/configure_fzf.sh" --install
 
 if [[ $shells == bash || $shells == both ]]; then
     update_startup "$BASHRC" install
@@ -102,3 +101,7 @@ if [[ $shells == zsh || $shells == both ]]; then
     printf '  Zsh   source %q\n' "$ZSHRC"
 fi
 printf '\nRun the "%sshunpo%s" command anytime for a quick reference.\n' "$SHUNPO_ORANGE" "$SHUNPO_RESET"
+source "$ROOT/src/configure_fzf.sh"
+if ! shunpo_detect_fzf >/dev/null && ! grep -Eq '^[[:space:]]*(export[[:space:]]+)?SHUNPO_FZF_PATH=' "$CONFIG_DIR/config"; then
+    printf 'Install fzf to enable optional fuzzy search.\n'
+fi

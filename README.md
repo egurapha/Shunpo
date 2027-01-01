@@ -29,7 +29,7 @@ For Nix installation, click [here](nix/NixREADME.md).
 
 Tutorial
 ----
-The [video tutorial](https://www.youtube.com/watch?v=TN66A3MPo50) covers the basics. Shunpo now also supports Zsh, fuzzy search, and custom hotkeys.
+The [video tutorial](https://www.youtube.com/watch?v=TN66A3MPo50) covers the basics. Shunpo now also supports Zsh, optional fuzzy search, and custom hotkeys.
 
 <img src="assets/shunpo_demo.gif" width="600" height="auto" alt="Shunpo Demo">
 
@@ -51,9 +51,13 @@ Run `shunpo` for a quick reference.
 
 Press the key beside an entry. Use `n` and `p` to change pages. In `sd`, press `b` to go back and **Enter** to open the selected directory.
 
-### Optional fuzzy search
+### Optional Fuzzy Search
 
-Run `shunpo fzf` to enable or disable search. Press `/` in `sg`, `sr`, `sj`, or `sd` to search, or add `-f` to start in search mode.
+Bookmarking and navigation work as usual without `fzf`.
+
+Shunpo automatically detects `fzf` on your `PATH`. Press `/` in `sg`, `sr`, `sj`, or `sd` to search, or add `-f` to start in search mode.
+
+Run `shunpo fzf` to disable or re-enable search, or `shunpo fzf --path` to choose an executable.
 
 Customization
 ----

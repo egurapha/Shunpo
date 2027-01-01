@@ -50,33 +50,67 @@ PICKER
 }
 
 enable_search() {
-    printf '\nboth\ny\ny\n' | ./install.sh
+    printf '\nboth\n' | ./install.sh
     source "$HOME/.bashrc"
     printf '%s\n' "$HOME/first" "$HOME/second child" >"$bookmarks"
 }
 
-@test "No or EOF at either installer prompt leaves fzf disabled" {
-    run ./install.sh <<<$'\nbash\nn'
+@test "install and help detect fzf without prompting, running it or saving its path" {
+    run ./install.sh <<<$'\nboth'
     assert_success
-    refute_output --partial 'Use and test this executable?'
-    printf '\nbash\n' | ./install.sh
-    printf '\nbash\n\n' | ./install.sh
-    printf '\nbash\ny\nn\n\n' | ./install.sh
-    printf '\nbash\ny\n' | ./install.sh
-    refute [ -e "$HOME/calls" ]
-    refute grep -q '^SHUNPO_FZF_PATH=' "$config"
+    refute_output --partial 'fzf'
     source "$HOME/.bashrc"
-    printf '%s\n' "$HOME/first" >"$bookmarks"
-    run sg -f
-    assert_failure
-    assert_output --partial 'disabled'
-    sg a
-    assert_equal "$PWD" "$HOME/first"
+    run shunpo
+    assert_success
+    assert_output --partial "enabled ($HOME/bin/fzf)"
+    refute grep -q '^SHUNPO_FZF_PATH=' "$config"
+    refute [ -e "$HOME/calls" ]
+}
+
+@test "automatic detection tracks PATH changes without reinstalling or reloading the shell" {
+    without_fzf
+    enable_search
+    cp "$config" "$HOME/before"
+    for shell in /bin/bash zsh; do
+        command -v "$shell" >/dev/null || continue
+        run "$shell" -ec '
+            source "$SHUNPO_DIR/shunpo_cmd"
+            export PATH="$HOME/tools"
+            [[ $(shunpo) == *"not installed"* ]]
+            if sg -f; then exit 1; fi
+            export PATH="$HOME/bin:$PATH"
+            [[ $(shunpo) == *"enabled ($HOME/bin/fzf)"* ]]
+            sg -f <<<second
+            [[ $PWD == "$HOME/second child" ]]
+            export PATH="$HOME/tools"
+            [[ $(shunpo) == *"not installed"* ]]
+            sg <<</a
+            [[ $PWD == "$HOME/first" ]]
+        '
+        assert_success
+        assert_output --partial 'fzf not found'
+        assert cmp "$config" "$HOME/before"
+    done
+}
+
+@test "auto detection ignores relative PATH entries and non-executable files" {
+    without_fzf
+    enable_search
+    cd "$HOME"
+    touch "$HOME/tools/fzf"
+    PATH=":.:bin:$HOME/tools" run shunpo
+    assert_success
+    assert_output --partial 'fzf               not installed'
+    PATH="bin:$HOME/tools:$HOME/bin" run shunpo
+    assert_success
+    assert_output --partial "enabled ($HOME/bin/fzf)"
+    refute [ -e "$HOME/calls" ]
 }
 
 @test "shunpo fzf enables search immediately and disables it from outside the checkout" {
-    printf '\nboth\nn\n' | ./install.sh
+    printf '\nboth\n' | ./install.sh
     printf 'SHUNPO_SELECTION_KEYS="0123456789"\n' >>"$config"
+    printf 'SHUNPO_FZF_PATH=""\n' >>"$config"
     cp "$config" "$HOME/before"
     printf '%s\n' "$HOME/first" "$HOME/second child" >"$bookmarks"
     cd "$HOME"
@@ -84,7 +118,7 @@ enable_search() {
         command -v "$shell" >/dev/null || continue
         run "$shell" -c '
             source "$HOME/$1" &&
-            printf "y\ny\n" | shunpo fzf && shunpo &&
+            shunpo fzf <<<y && shunpo &&
             sg && [[ $PWD == "$HOME/second child" ]] &&
             shunpo fzf <<<y && sg 0 && [[ $PWD == "$HOME/first" ]]
         ' shunpo ".${shell##*/}rc" <<<"/second"
@@ -97,9 +131,10 @@ enable_search() {
 }
 
 @test "shunpo fzf leaves settings untouched on cancellation and verifies replacement paths" {
-    printf '\nboth\nn\n' | ./install.sh
+    printf '\nboth\n' | ./install.sh
     source "$HOME/.bashrc"
     printf '%s\n' 'touch "$HOME/config-ran"' >>"$config"
+    printf 'SHUNPO_FZF_PATH=""\n' >>"$config"
     cp "$config" "$HOME/before"
     run shunpo fzf extra <<<y
     assert_failure
@@ -109,12 +144,10 @@ enable_search() {
         assert_success
         assert_output 'Enable fzf search? [y/N] '
     done
-    run shunpo fzf <<<$'y\n'
-    assert_success
-    assert_output "Enable fzf search? [y/N] Use $HOME/bin/fzf? [y/N] "
+    shunpo fzf --path <<<""
     assert cmp "$HOME/before" "$config"
     refute [ -e "$HOME/calls" ]
-    shunpo fzf <<<$'y\ny'
+    shunpo fzf <<<y
     cp "$config" "$HOME/enabled"
     cp "$HOME/calls" "$HOME/before-decline"
     for answer in '' n; do
@@ -139,20 +172,9 @@ enable_search() {
     refute [ -e "$HOME/config-ran" ]
 }
 
-@test "declining the detected fzf prompts for a custom path" {
-    printf '\nboth\nn\n' | ./install.sh
-    source "$HOME/.bashrc"
-    cp "$HOME/bin/fzf" "$HOME/my picker"
-    run shunpo fzf <<<$'y\nn\n~/my picker'
-    assert_success
-    assert_output --partial "Use $HOME/bin/fzf? [y/N] fzf path (Enter to skip): "
-    refute grep -Fq "$HOME/bin/fzf " "$HOME/calls"
-    assert grep -Fx "$HOME/my picker --filter=shunpo-probe" "$HOME/calls"
-}
-
 @test "shunpo fzf accepts a custom path without fzf on PATH or an existing configuration" {
     without_fzf
-    printf '\nboth\nn\n' | ./install.sh
+    printf '\nboth\n' | ./install.sh
     source "$HOME/.bashrc"
     export XDG_CONFIG_HOME="$HOME/new config"
     PATH="$HOME/tools" shunpo fzf <<<$'y\n'"$HOME/bin/fzf"
@@ -161,58 +183,23 @@ enable_search() {
     assert_output --partial "enabled ($HOME/bin/fzf)"
 }
 
-@test "a stray keystroke before the fzf prompt declines the detected binary without consuming the custom path" {
-    cp "$HOME/bin/fzf" "$HOME/my picker"
-    for answer in 'n' '\n' ' n ' '\y'; do
-        run ./install.sh <<EOF_INPUT
-
-bash
-y
-$answer
-$HOME/my picker
-EOF_INPUT
-        assert_success
-        refute_output --partial 'Please answer y or n'
-        refute grep -Fq "$HOME/bin/fzf " "$HOME/calls"
-        source "$config"
-        assert_equal "$SHUNPO_FZF_PATH" "$HOME/my picker"
-        printf '\nbash\ny\noff\n' | ./install.sh
-    done
-}
-
-@test "a confirmed binary is tested, kept across reinstall, and can be disabled" {
+@test "explicit disable survives reinstall and re-enabling returns to automatic detection" {
     enable_search
-    assert grep -Fx "$HOME/bin/fzf --version" "$HOME/calls"
-    assert grep -Fx "$HOME/bin/fzf --filter=shunpo-probe" "$HOME/calls"
     printf 'SHUNPO_ASCII_HEADERS=1\n' >>"$config"
-    cp "$config" "$HOME/before"
-    printf '\nboth\n\n' | ./install.sh
-    assert cmp "$config" "$HOME/before"
-    printf '\nboth\nn\n' | ./install.sh
-    assert cmp "$config" "$HOME/before"
-    printf '\nboth\ny\noff\n' | ./install.sh
-    refute grep -q '^SHUNPO_FZF_PATH=' "$config"
-    assert grep -Fx 'SHUNPO_ASCII_HEADERS=1' "$config"
-}
-
-@test "Enter enables and verifies detected fzf on installation but preserves existing settings" {
-    run ./install.sh <<<$'\nboth\n\n'
+    cp "$config" "$HOME/original"
+    shunpo fzf <<<y
+    cp "$config" "$HOME/disabled"
+    run ./install.sh <<<$'\nboth'
     assert_success
-    assert_output --partial 'Enable optional fzf search? [Y/n]'
-    assert_output --partial "Found $HOME/bin/fzf. Use and test this executable? [Y/n]"
-    refute_output --partial 'fzf path (Enter to skip)'
+    refute_output --partial 'fzf'
+    assert cmp "$config" "$HOME/disabled"
+    run shunpo
+    assert_output --partial 'fzf               disabled'
+    refute [ -e "$HOME/calls" ]
+    shunpo fzf <<<y
     assert grep -Fx "$HOME/bin/fzf --version" "$HOME/calls"
     assert grep -Fx "$HOME/bin/fzf --filter=shunpo-probe" "$HOME/calls"
-    source "$config"
-    assert_equal "$SHUNPO_FZF_PATH" "$HOME/bin/fzf"
-    cp "$config" "$HOME/before"
-    cp "$HOME/calls" "$HOME/install-calls"
-    run ./install.sh <<<$'\nboth\ny\n\n\n'
-    assert_success
-    assert_output --partial 'Change your existing fzf settings? [y/N]'
-    assert_output --partial 'New path, "off" to disable, or Enter to keep'
-    assert cmp "$config" "$HOME/before"
-    assert cmp "$HOME/calls" "$HOME/install-calls"
+    assert cmp "$config" "$HOME/original"
 }
 
 @test "custom path is quoted literally and failed checks can be retried" {
@@ -220,11 +207,8 @@ EOF_INPUT
     cp "$HOME/bin/fzf" "$custom"
     printf '#!/bin/sh\necho 0.60.0\n' >"$HOME/bad"
     chmod +x "$HOME/bad"
-    run ./install.sh <<EOF_INPUT
-
-bash
-y
-n
+    enable_search
+    run shunpo fzf --path <<EOF_INPUT
 $HOME/missing
 $HOME/bad
 $custom
@@ -251,12 +235,12 @@ without_fzf() {
 @test "a custom executable works when fzf is absent from PATH" {
     without_fzf
     mv "$HOME/bin/fzf" "$HOME/picker"
-    PATH="$HOME/tools" /bin/bash install.sh <<EOF_INPUT
-
-bash
-y
-~/picker
-EOF_INPUT
+    PATH="$HOME/tools" /bin/bash install.sh <<<$'\nbash'
+    source "$HOME/.bashrc"
+    PATH="$HOME/tools" shunpo fzf --path <<<'~/picker'
+    cp "$config" "$HOME/before"
+    PATH="$HOME/tools" /bin/bash install.sh <<<$'\nbash'
+    assert cmp "$config" "$HOME/before"
     source "$config"
     assert_equal "$SHUNPO_FZF_PATH" "$HOME/picker"
 }
@@ -265,7 +249,8 @@ EOF_INPUT
     without_fzf
     run env PATH="$HOME/tools" ./install.sh <<<$'\nboth\n\n'
     assert_success
-    assert_output --partial 'fzf path (Enter to skip)'
+    assert_output --partial 'Install fzf to enable optional fuzzy search.'
+    refute_output --partial 'fzf path (Enter to skip)'
     refute_output --partial 'not found'
     refute grep -q '^SHUNPO_FZF_PATH=' "$config"
     mkdir "$HOME/first/child"
@@ -283,7 +268,7 @@ EOF_INPUT
             sr && sg a && [[ $PWD == "$HOME/second child" ]] && sc
         ' shunpo ".${shell##*/}rc" <<<$'//a//a//a/\n//s//a'
         assert_success
-        assert_output --partial 'fzf               disabled'
+        assert_output --partial 'fzf               not installed'
         refute_output --partial 'Search>'
         refute_output --partial 'not found'
         refute_output --partial 'Shunpo:'
@@ -326,9 +311,10 @@ check_search_failure() {
 }
 
 @test "disabled search explains -f, ignores slash on later pages and respects a custom slash key" {
-    printf '\nboth\nn\n' | ./install.sh
+    printf '\nboth\n' | ./install.sh
     source "$HOME/.bashrc"
     printf '%s\n' "$HOME/first" >"$bookmarks"
+    shunpo fzf <<<y
     check_search_failure 'fzf search is disabled'
     for i in {2..11}; do
         mkdir "$HOME/item $i"
@@ -344,6 +330,7 @@ check_search_failure() {
 
 @test "a removed fzf does not break normal navigation or select a fallback binary" {
     enable_search
+    shunpo fzf --path <<<"$HOME/bin/fzf"
     mkdir "$HOME/other"
     mv "$HOME/bin/fzf" "$HOME/other/fzf"
     export PATH="$HOME/other:$PATH"
@@ -608,6 +595,7 @@ PY
         assert_failure
         assert cmp "$bookmarks" "$HOME/before"
     done
+    shunpo fzf --path <<<"$HOME/bin/fzf"
     chmod -x "$HOME/bin/fzf"
     run sr -f
     assert_failure

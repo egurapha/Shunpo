@@ -72,8 +72,10 @@ if shunpo_check_fzf 2>/dev/null; then
     status="enabled ($SHUNPO_FZF_PATH)"
     key_args='[key | -f]'
     search_args=' [-f]'
-elif [[ -z $SHUNPO_FZF_PATH ]]; then
+elif [[ $SHUNPO_FZF_MODE == disabled ]]; then
     status=disabled
+elif [[ $SHUNPO_FZF_MODE == auto ]]; then
+    status='not installed'
 else
     status='unavailable'
 fi
