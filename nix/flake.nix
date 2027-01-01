@@ -81,7 +81,8 @@ INIT_EOF
             "$shell" -c '
               source "$init" &&
               shunpo >help.txt && grep -Fxq "[Commands]" help.txt &&
-              grep -Fxq "[Navigation]" help.txt && grep -Fxq "[Configuration]" help.txt &&
+              grep -Fxq "[Navigation]" help.txt && grep -Fxq "[Setup]" help.txt &&
+              grep -Fxq "[Configuration]" help.txt &&
               shunpo fzf <<<y && shunpo >help.txt && grep -Fq "enabled (" help.txt &&
               shunpo fzf <<<y && shunpo >help.txt && grep -Fq "disabled" help.txt &&
               shunpo uninstall </dev/null >removal.txt && grep -q "Nix" removal.txt &&

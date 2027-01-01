@@ -23,9 +23,9 @@ setup() {
         run "$shell" -c 'source "$SHUNPO_DIR/shunpo_cmd" && shunpo' </dev/null
         assert_success
         assert_output --partial $'«Shunpo»\n[Commands]\n'
-        assert_output --partial $'  shunpo uninstall  Remove Shunpo\n[Navigation]\n'
-        assert_output --partial '  shunpo fzf        Configure fuzzy search'
-        assert_output --partial $'[Navigation]\n  n                 Next page\n  p                 Previous page\n  b                 Back (sd only)\n[Configuration]'
+        assert_output --partial $'  sd                Go to children\n[Navigation]\n'
+        assert_output --partial $'[Navigation]\n  n                 Next page\n  p                 Previous page\n  b                 Back (sd only)\n[Setup]'
+        assert_output --partial $'[Setup]\n  shunpo fzf        Configure fuzzy search\n  shunpo uninstall  Remove Shunpo\n[Configuration]'
         refute_output --partial '-f'
         assert_output --partial $'[Configuration]\n  Keys              asdfghjkl;\n  fzf               disabled\n  Config'
         assert_output --partial '~/config dir/shunpo/config'
@@ -33,7 +33,6 @@ setup() {
             assert_output --partial "  $cmd [key]  "
         done
         assert_output --partial '  sj [key]          Jump to parent'
-        assert_output --partial '  sd                Go to children'
         refute_output --partial 'Menu keys'
         refute_output --partial 'sg a'
         refute_output --partial 'sr s'
@@ -42,7 +41,7 @@ setup() {
         refute_output --partial 'Backspace'
         refute_output --partial 'sg 0'
         refute_output --partial $'\033'
-        assert [ "${#lines[@]}" -le 19 ]
+        assert [ "${#lines[@]}" -le 20 ]
         for cmd in sb sl sg sr sc sj sd; do
             assert_output --partial "  $cmd "
         done
@@ -79,7 +78,7 @@ CONFIG
     assert_success
     assert_equal "${lines[0]}" '<Shunpo>'
     assert_output --partial '/123456789'
-    assert_output --partial '  -f                Fuzzy search'
+    assert_output --partial $'  -f                Fuzzy search\n[Setup]'
     assert_output --partial '  sj [key | -f]     Jump to parent'
     assert_output --partial '  sd [-f]           Go to children'
     refute_output --partial 'sg /'

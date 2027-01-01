@@ -74,12 +74,6 @@ row "sr $key_args" 'Remove bookmark'
 row sc 'Clear all bookmarks'
 row "sj $key_args" 'Jump to parent'
 row "sd$search_args" 'Go to children'
-row 'shunpo fzf' 'Configure fuzzy search'
-if [[ -f $script_dir/../bin/shunpo_init ]]; then
-    row 'shunpo uninstall' 'Show Nix removal steps'
-else
-    row 'shunpo uninstall' 'Remove Shunpo'
-fi
 
 section 'Navigation'
 row n 'Next page'
@@ -91,6 +85,14 @@ if [[ -n $search_args ]]; then
     else
         row '/' 'Fuzzy search (-f)'
     fi
+fi
+
+section 'Setup'
+row 'shunpo fzf' 'Configure fuzzy search'
+if [[ -f $script_dir/../bin/shunpo_init ]]; then
+    row 'shunpo uninstall' 'Show Nix removal steps'
+else
+    row 'shunpo uninstall' 'Remove Shunpo'
 fi
 
 section 'Configuration'
