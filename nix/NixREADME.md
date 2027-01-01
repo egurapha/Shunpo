@@ -9,7 +9,9 @@ From the repository root, run
 nix flake check ./nix --no-write-lock-file -L
 ```
 
-This runs all eight packaged commands in Bash and Zsh, each with its own temporary home directory. Your shell startup files, bookmarks, and Nix profile stay unchanged.
+This runs all eight packaged commands in Bash and Zsh, including real fzf searches, each with its own temporary home directory. Your shell startup files, bookmarks, and Nix profile stay unchanged.
+
+The flake exposes Linux and macOS builds for architectures supported by the selected Nixpkgs input. On Intel Macs, current Nixpkgs no longer provides packages. For compatibility testing with the older 26.05 release, append `--override-input nixpkgs github:NixOS/nixpkgs/nixpkgs-26.05-darwin` to the check or build command.
 
 Building
 ---   

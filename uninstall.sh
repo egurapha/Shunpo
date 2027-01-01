@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -e
+unset CDPATH
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$ROOT/scripts/shell_setup.sh"
 

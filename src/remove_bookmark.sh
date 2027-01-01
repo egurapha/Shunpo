@@ -34,8 +34,9 @@ fi
 
 # Check the selected row against the file we actually rewrite. A second shell
 # may have changed the bookmarks while this menu was open.
-tmp=$(mktemp "$SHUNPO_BOOKMARKS_FILE.XXXXXX") || exit 1
-trap 'rm -f "$tmp"' EXIT
+shunpo_lock_bookmarks || exit 1
+umask 077
+tmp="$SHUNPO_BOOKMARK_LOCK/updated"
 if ! SHUNPO_SELECTED="$shunpo_selected_dir" awk -v line="$((shunpo_selected_bookmark_index + 1))" '
     NR == line { found = ($0 == ENVIRON["SHUNPO_SELECTED"]); next }
     { print }

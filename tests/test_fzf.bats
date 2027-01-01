@@ -13,7 +13,6 @@ setup() {
     export PATH="$HOME/bin:$PATH"
     config="$XDG_CONFIG_HOME/shunpo/config"
     bookmarks="$XDG_DATA_HOME/shunpo/.shunpo_bookmarks"
-    cursor=$'\033[1;1R'
     mkdir -p "$HOME/bin" "$HOME/first" "$HOME/second child"
     # Fail if Shunpo ever attempts to open the interactive fzf interface.
     cat >"$HOME/bin/fzf" <<'PICKER'
@@ -82,10 +81,10 @@ enable_search() {
         command -v "$shell" >/dev/null || continue
         run "$shell" -c '
             source "$HOME/$1" &&
-            shunpo fzf <<<y && shunpo &&
+            printf "y\ny\n" | shunpo fzf && shunpo &&
             sg && [[ $PWD == "$HOME/second child" ]] &&
             shunpo fzf <<<y && sg 0 && [[ $PWD == "$HOME/first" ]]
-        ' shunpo ".${shell##*/}rc" <<<"${cursor}/second"
+        ' shunpo ".${shell##*/}rc" <<<"/second"
         assert_success
         assert_output --partial "enabled ($HOME/bin/fzf)"
         assert_output --partial '  /                 Fuzzy search (-f)'
@@ -102,20 +101,50 @@ enable_search() {
     run shunpo fzf extra <<<y
     assert_failure
     shunpo fzf </dev/null
-    shunpo fzf <<<$'\n'
+    for answer in '' n; do
+        run shunpo fzf <<<"$answer"$'\ny'
+        assert_success
+        assert_output 'Enable fzf search? [y/N] '
+    done
+    run shunpo fzf <<<$'y\n'
+    assert_success
+    assert_output "Enable fzf search? [y/N] Use $HOME/bin/fzf? [y/N] "
     assert cmp "$HOME/before" "$config"
     refute [ -e "$HOME/calls" ]
-    shunpo fzf <<<y
+    shunpo fzf <<<$'y\ny'
     cp "$config" "$HOME/enabled"
-    shunpo fzf <<<$'n\nn\n/missing\n'
+    cp "$HOME/calls" "$HOME/before-decline"
+    for answer in '' n; do
+        run shunpo fzf <<<"$answer"$'\ny'
+        assert_success
+        assert_output 'Disable fzf search? [y/N] '
+    done
+    assert cmp "$HOME/before-decline" "$HOME/calls"
+    assert cmp "$HOME/enabled" "$config"
+    shunpo fzf --path <<<$'/missing\n'
     assert cmp "$HOME/enabled" "$config"
     cp "$HOME/bin/fzf" "$HOME/my picker"
-    shunpo fzf <<<$'n\nn\n~/my picker'
+    run shunpo fzf --path <<<'~/my picker'
+    assert_success
+    refute_output --partial "Use $HOME/bin/fzf?"
     assert grep -Fx "$HOME/my picker --filter=shunpo-probe" "$HOME/calls"
     assert_equal "$(grep -c '^SHUNPO_FZF_PATH=' "$config")" 1
-    shunpo fzf <<<y
+    run shunpo fzf <<<y
+    assert_success
+    assert_output 'Disable fzf search? [y/N] fzf search disabled.'
     assert cmp "$HOME/before" "$config"
     refute [ -e "$HOME/config-ran" ]
+}
+
+@test "declining the detected fzf prompts for a custom path" {
+    printf '\nboth\nn\n' | ./install.sh
+    source "$HOME/.bashrc"
+    cp "$HOME/bin/fzf" "$HOME/my picker"
+    run shunpo fzf <<<$'y\nn\n~/my picker'
+    assert_success
+    assert_output --partial "Use $HOME/bin/fzf? [y/N] fzf path (Enter to skip): "
+    refute grep -Fq "$HOME/bin/fzf " "$HOME/calls"
+    assert grep -Fx "$HOME/my picker --filter=shunpo-probe" "$HOME/calls"
 }
 
 @test "shunpo fzf accepts a custom path without fzf on PATH or an existing configuration" {
@@ -123,7 +152,7 @@ enable_search() {
     printf '\nboth\nn\n' | ./install.sh
     source "$HOME/.bashrc"
     export XDG_CONFIG_HOME="$HOME/new config"
-    PATH="$HOME/tools" shunpo fzf <<<"$HOME/bin/fzf"
+    PATH="$HOME/tools" shunpo fzf <<<$'y\n'"$HOME/bin/fzf"
     run shunpo
     assert_success
     assert_output --partial "enabled ($HOME/bin/fzf)"
@@ -144,7 +173,7 @@ EOF_INPUT
         refute grep -Fq "$HOME/bin/fzf " "$HOME/calls"
         source "$config"
         assert_equal "$SHUNPO_FZF_PATH" "$HOME/my picker"
-        printf '\nbash\ny\ny\n' | ./install.sh
+        printf '\nbash\ny\noff\n' | ./install.sh
     done
 }
 
@@ -158,7 +187,7 @@ EOF_INPUT
     assert cmp "$config" "$HOME/before"
     printf '\nboth\nn\n' | ./install.sh
     assert cmp "$config" "$HOME/before"
-    printf '\nboth\ny\ny\n' | ./install.sh
+    printf '\nboth\ny\noff\n' | ./install.sh
     refute grep -q '^SHUNPO_FZF_PATH=' "$config"
     assert grep -Fx 'SHUNPO_ASCII_HEADERS=1' "$config"
 }
@@ -175,7 +204,7 @@ EOF_INPUT
     run ./install.sh <<<$'\nboth\ny\n\n\n'
     assert_success
     assert_output --partial 'Change your existing fzf settings? [y/N]'
-    assert_output --partial 'Disable fzf search? [y/N]'
+    assert_output --partial 'New path, "off" to disable, or Enter to keep'
     assert cmp "$config" "$HOME/before"
     assert cmp "$HOME/calls" "$HOME/install-calls"
 }
@@ -208,7 +237,7 @@ EOF_INPUT
 without_fzf() {
     local tool
     mkdir "$HOME/tools"
-    for tool in bash dirname mkdir install grep awk cat touch mktemp cmp rm mv wc realpath tput find sort; do
+    for tool in bash dirname mkdir rmdir install grep awk cat touch mktemp cmp rm mv wc realpath tput find sort; do
         ln -s "$(type -P "$tool")" "$HOME/tools/$tool"
     done
 }
@@ -245,7 +274,7 @@ EOF_INPUT
             sd && [[ $PWD == "$HOME/first/child" ]] &&
             sj && [[ $PWD == "$HOME/first" ]] &&
             sr && sg a && [[ $PWD == "$HOME/second child" ]] && sc
-        ' shunpo ".${shell##*/}rc" <<<"${cursor}//a${cursor}//a${cursor}//a${cursor}/"$'\n'"${cursor}//s${cursor}//a"
+        ' shunpo ".${shell##*/}rc" <<<$'//a//a//a/\n//s//a'
         assert_success
         assert_output --partial 'fzf               disabled'
         refute_output --partial 'Search>'
@@ -263,7 +292,7 @@ check_search_failure() {
         command -v "$shell" >/dev/null || continue
         for cmd in sg sr sj sd; do
             for flag in "${flags[@]}"; do
-                input="$cursor"
+                input=""
                 [[ -n $flag ]] || input+=/
                 run "$shell" -c '
                     source "$SHUNPO_DIR/shunpo_cmd" || exit 1
@@ -273,7 +302,11 @@ check_search_failure() {
                 ' shunpo "$cmd" "$flag" <<<"${input}error"
                 assert_success
                 assert_output --partial "$message"
-                assert_output --partial 'shunpo fzf'
+                if [[ $message == 'fzf search is disabled' ]]; then
+                    assert_output --partial 'shunpo fzf'
+                else
+                    assert_output --partial 'shunpo fzf --path'
+                fi
                 # A cursor restore and erase after the diagnostic would hide it.
                 [[ ${output##*"$message"} != *"$(tput ed)"* ]]
                 if [[ -z $flag || $message == 'fzf search failed' ]]; then
@@ -294,10 +327,10 @@ check_search_failure() {
         mkdir "$HOME/item $i"
         printf '%s\n' "$HOME/item $i" >>"$bookmarks"
     done
-    sg <<<"${cursor}n//a"
+    sg <<<"n//a"
     assert_equal "$PWD" "$HOME/item 11"
     printf 'SHUNPO_SELECTION_KEYS="/123456789"\n' >>"$config"
-    sg <<<"${cursor}/"
+    sg <<<"/"
     assert_equal "$PWD" "$HOME/first"
     refute [ -e "$HOME/calls" ]
 }
@@ -309,7 +342,7 @@ check_search_failure() {
     export PATH="$HOME/other:$PATH"
     cp "$HOME/calls" "$HOME/install-calls"
     check_search_failure 'cannot run fzf'
-    sg <<<"${cursor}/s"
+    sg <<<"/s"
     assert_equal "$PWD" "$HOME/second child"
     assert cmp "$HOME/calls" "$HOME/install-calls"
 }
@@ -325,7 +358,7 @@ check_search_failure() {
     for shell in /bin/bash zsh; do
         command -v "$shell" >/dev/null || continue
         printf '%s\n' "$HOME/first" "$HOME/second child" >"$bookmarks"
-        run "$shell" -c 'source "$SHUNPO_DIR/shunpo_cmd" && sg -f && [[ $PWD == "$HOME/second child" ]] && sr -f' <<<"${cursor}second child"$'\n'"${cursor}second"
+        run "$shell" -c 'source "$SHUNPO_DIR/shunpo_cmd" && sg -f && [[ $PWD == "$HOME/second child" ]] && sr -f' <<<"second child"$'\n'"second"
         assert_success
         assert_output --partial $'\033[38;5;208mSearch>\033[0m'
         assert_output --partial $'\033[2m\033[38;5;245mtab to cycle\033[0m'
@@ -348,7 +381,7 @@ check_search_failure() {
     prompt="$(tput rc)"$'\n\033[38;5;208mSearch>\033[0m '
     show=$(tput cnorm)
     hide=$(tput civis)
-    run sg <<<"${cursor}/x"$'\177second'
+    run sg <<<"/x"$'\177second'
     assert_success
     assert_output --partial "${prompt}${show}${hide}"
     assert_output --partial "${prompt}x${show}${hide}"
@@ -361,16 +394,16 @@ check_search_failure() {
         mkdir "$HOME/dir $i"
         printf '%s\n' "$HOME/dir $i" >>"$bookmarks"
     done
-    sg <<<"${cursor}/dir 9"
+    sg <<<"/dir 9"
     assert_equal "$PWD" "$HOME/dir 9"
     assert cmp "$bookmarks" "$HOME/candidates"
     cd "$HOME"
-    run sg <<<"${cursor}n/first"$'\033'a
+    run sg <<<"n/first"$'\033'a
     assert_failure
     assert_output --partial '[2 / 2]'
     output="${output##*Search>}"
     refute_output --partial '[2 / 2]'
-    sr <<<"${cursor}/dir 9"
+    sr <<<"/dir 9"
     assert_equal "$(tail -n 1 "$bookmarks")" "$HOME/dir 8"
 }
 
@@ -388,7 +421,7 @@ check_search_failure() {
                     initial=$PWD
                     "$@" && exit 1
                     [[ $PWD == "$initial" ]]
-                ' shunpo "$cmd" "$flag" <<<"${cursor}${prefix}second"$'\033'a
+                ' shunpo "$cmd" "$flag" <<<"${prefix}second"$'\033'a
                 assert_success
                 assert_output --partial 'Search>'
                 assert cmp "$bookmarks" "$HOME/before"
@@ -435,7 +468,7 @@ PY
 @test "a custom slash selection key wins over the fuzzy shortcut" {
     enable_search
     printf 'SHUNPO_SELECTION_KEYS="/123456789"\n' >>"$config"
-    sg <<<"${cursor}/dir 9"
+    sg <<<"/dir 9"
     assert_equal "$PWD" "$HOME/first"
     refute [ -e "$HOME/candidates" ]
 }
@@ -446,7 +479,7 @@ PY
     for shell in /bin/bash zsh; do
         command -v "$shell" >/dev/null || continue
         printf '%s\n' "$HOME/first" "$HOME/unrelated" "$HOME/second child" >"$bookmarks"
-        run "$shell" -c 'source "$SHUNPO_DIR/shunpo_cmd" && sg -f && [[ $PWD == "$HOME/second child" ]] && sr' <<<"${cursor}ranked"$'\n'"${cursor}/ranked"
+        run "$shell" -c 'source "$SHUNPO_DIR/shunpo_cmd" && sg -f && [[ $PWD == "$HOME/second child" ]] && sr' <<<"ranked"$'\n'"/ranked"
         assert_success
         assert_output --partial $'\033[1m\033[37m~/second child\033[0m'
         assert_equal "$(cat "$bookmarks")" "$(printf '%s\n' "$HOME/first" "$HOME/unrelated")"
@@ -459,20 +492,20 @@ PY
         mkdir "$HOME/match $i"
         printf '%s\n' "$HOME/match $i" >>"$bookmarks"
     done
-    run sg -f <<<"${cursor}match"
+    run sg -f <<<"match"
     assert_success
     # Ignore color changes between the query and the rest of the path.
     output=$(printf '%s\n' "$output" | sed $'s/\033\\[[0-9;]*m//g')
     assert_output --partial 'match 10'
     refute_output --partial 'match 11'
     refute_output --partial '[1 / 2]'
-    sg -f <<<"${cursor}match"$'\033[Z'
+    sg -f <<<"match"$'\033[Z'
     assert_equal "$PWD" "$HOME/match 11"
-    sg -f <<<"${cursor}match"$'\033[Z\t'
+    sg -f <<<"match"$'\033[Z\t'
     assert_equal "$PWD" "$HOME/match 1"
-    sg -f <<<"${cursor}match"$'\033[Z\033[A'
+    sg -f <<<"match"$'\033[Z\033[A'
     assert_equal "$PWD" "$HOME/match 10"
-    sg -f <<<"${cursor}match 11"
+    sg -f <<<"match 11"
     assert_equal "$PWD" "$HOME/match 11"
 }
 
@@ -483,7 +516,7 @@ PY
         command -v "$shell" >/dev/null || continue
         printf '%s\n' "$HOME/first" "$HOME/unrelated" "$HOME/second child" >"$bookmarks"
         : >"$HOME/calls"
-        run "$shell" -c 'source "$SHUNPO_DIR/shunpo_cmd" && sg -f && [[ $PWD == "$HOME/first" ]] && sr -f' <<<"${cursor}ranked"$'\033[A\033[B\033[B\n'"${cursor}ranked"$'\t'
+        run "$shell" -c 'source "$SHUNPO_DIR/shunpo_cmd" && sg -f && [[ $PWD == "$HOME/first" ]] && sr -f' <<<"ranked"$'\033[A\033[B\033[B\n'"ranked"$'\t'
         assert_success
         assert_equal "$(grep -c -- '--filter=ranked' "$HOME/calls")" 2
         assert_equal "$(cat "$bookmarks")" "$(printf '%s\n' "$HOME/unrelated" "$HOME/second child")"
@@ -492,28 +525,28 @@ PY
 
 @test "editing the query resets the selection and arrow keys can move back up" {
     enable_search
-    sg -f <<<"${cursor}"$'\033OB\033OA'
+    sg -f <<<$'\033OB\033OA'
     assert_equal "$PWD" "$HOME/first"
-    sg -f <<<"${cursor}"$'\tsecond'
+    sg -f <<<$'\tsecond'
     assert_equal "$PWD" "$HOME/second child"
-    sg -f <<<"${cursor}"$'\t\t'
+    sg -f <<<$'\t\t'
     assert_equal "$PWD" "$HOME/first"
 }
 
 @test "cycling and typing uppercase letters cannot remove a bookmark before Enter" {
     enable_search
     cp "$bookmarks" "$HOME/before"
-    run sr -f <<<"${cursor}"$'\tSecond\033'
+    run sr -f <<<$'\tSecond\033'
     assert_failure
     assert grep -Fq -- '--filter=second' "$HOME/calls"
     assert cmp "$bookmarks" "$HOME/before"
-    sg -f <<<"${cursor}Second"
+    sg -f <<<"Second"
     assert_equal "$PWD" "$HOME/second child"
 }
 
 @test "Enter with an empty query selects the first path" {
     enable_search
-    sg -f <<<"${cursor}"
+    sg -f <<<""
     assert_equal "$PWD" "$HOME/first"
 }
 
@@ -542,7 +575,7 @@ PY
     enable_search
     mkdir "$HOME/Project"
     printf '%s\n' "$HOME/Project" >>"$bookmarks"
-    run sg -f <<<"${cursor}PRoject"
+    run sg -f <<<"PRoject"
     assert_success
     assert_output --partial $'Search>\033[0m project'
     assert_output --partial $'\033[1m\033[37m~/\033[38;5;43mProject\033[0m'
@@ -555,7 +588,7 @@ PY
     printf 'SHUNPO_SELECTION_KEYS="0123456789"\n' >>"$config"
     mkdir "$HOME/v1! one" "$HOME/v1! two"
     printf '%s\n' "$HOME/v1! one" "$HOME/v1! two" >"$bookmarks"
-    sg -f <<<"${cursor}v1!"
+    sg -f <<<"v1!"
     assert_equal "$PWD" "$HOME/v1! one"
     assert grep -Fq -- '--filter=v1!' "$HOME/calls"
 }
@@ -564,7 +597,7 @@ PY
     enable_search
     cp "$bookmarks" "$HOME/before"
     for query in invalid error does-not-match $'first\033'; do
-        run sr -f <<<"${cursor}${query}"
+        run sr -f <<<"${query}"
         assert_failure
         assert cmp "$bookmarks" "$HOME/before"
     done
@@ -579,7 +612,7 @@ PY
 
 @test "removal fails safely if another shell replaced the selected row during search" {
     enable_search
-    run sr -f <<<"${cursor}changed"
+    run sr -f <<<"changed"
     assert_failure
     assert_output --partial 'Nothing removed'
     assert_equal "$(cat "$bookmarks")" "$HOME/second child"
@@ -587,7 +620,7 @@ PY
 
 @test "Shunpo filters while typing and handles backspace and Ctrl-U" {
     enable_search
-    run sg -f <<<"${cursor}"$'nomatch\025fir\025seconx\177d'
+    run sg -f <<<$'nomatch\025fir\025seconx\177d'
     assert_success
     assert_output --partial 'No matches'
     assert_output --partial "$HOME/second child"
@@ -597,7 +630,7 @@ PY
 @test "Enter on an empty search result cannot remove a bookmark" {
     enable_search
     cp "$bookmarks" "$HOME/before"
-    run sr -f <<<"${cursor}"$'no-match\t\033[Z\033[A\033[B\n\033'
+    run sr -f <<<$'no-match\t\033[Z\033[A\033[B\n\033'
     assert_failure
     assert_output --partial 'No matches'
     assert cmp "$bookmarks" "$HOME/before"
@@ -616,7 +649,7 @@ PY
                 cd "$HOME/Work Space/Nested/first" || exit 1
                 sj "$1" && [[ $PWD == "$HOME/Work Space" ]] || exit 1
                 sd "$1" && [[ $PWD == "$HOME/Work Space/second" ]]
-            ' shunpo "$flag" <<<"${cursor}${prefix}work"$'\n'"${cursor}${prefix}second"
+            ' shunpo "$flag" <<<"${prefix}work"$'\n'"${prefix}second"
             assert_success
             assert_output --partial $'\033[38;5;43m>>\033[0m \033[1m\033[37m~/\033[38;5;43mWork\033[1m\033[37m Space\033[0m'
             assert_output --partial 'Search>'
@@ -633,10 +666,10 @@ PY
         mkdir "$HOME/tree/branch/child $i"
     done
     cd "$HOME/tree"
-    sd <<<"${cursor}a${cursor}/child"$'\033[Z'
+    sd <<<"a/child"$'\033[Z'
     assert_equal "$PWD" "$HOME/tree/branch/child 21"
     cd "$HOME/tree/branch"
-    sd -f <<<"${cursor}child"$'\t'
+    sd -f <<<"child"$'\t'
     assert_equal "$PWD" "$HOME/tree/branch/child 11"
 }
 
@@ -647,10 +680,10 @@ PY
         command -v "$shell" >/dev/null || continue
         run "$shell" -c '
             source "$SHUNPO_DIR/shunpo_cmd" && cd "$HOME/tree" || exit 1
-            sj -f && exit 1
-            sd && exit 1
+            sj -f <<<"$1" && exit 1
+            sd <<<"a/child$1" && exit 1
             [[ $PWD == "$HOME/tree" ]]
-        ' <<<"${cursor}"$'\033'"${cursor}a${cursor}/child"$'\033'
+        ' shunpo $'\033'
         assert_success
         assert_output --partial $'Search>\033[0m child'
     done
@@ -661,7 +694,7 @@ PY
     mkdir -p "$HOME/not a bookmark" "$HOME/tree/branch"
     cd "$HOME/tree"
     for cmd in sj sd; do
-        run "$cmd" -f <<<"${cursor}invalid"
+        run "$cmd" -f <<<"invalid"
         assert_failure
         refute_output --partial 'Changed to:'
     done
@@ -670,7 +703,7 @@ PY
 @test "disabled search and empty directory lists cannot navigate" {
     enable_search
     cd "$HOME/first"
-    run sd -f <<<"$cursor"
+    run sd -f <<<""
     assert_failure
     assert_output --partial 'No Child Directories'
     cd /
@@ -698,9 +731,6 @@ script = os.environ["SHUNPO_DIR"] + "/scripts/remove_bookmark.sh"
 with subprocess.Popen([script, "-f"], stdin=slave, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
     try:
         deadline = time.monotonic() + 4
-        assert select.select([proc.stderr], [], [], 3)[0], "no cursor query"
-        assert os.read(proc.stderr.fileno(), 64).endswith(b"\x1b[6n")
-        os.write(master, b"\x1b[1;1R")
         output = b""
         while b"Search>" not in output:
             assert select.select([proc.stdout], [], [], 3)[0], "no search prompt"
@@ -721,4 +751,51 @@ with subprocess.Popen([script, "-f"], stdin=slave, stdout=subprocess.PIPE, stder
         os.close(slave)
 PY
     assert cmp "$bookmarks" "$HOME/before"
+}
+
+@test "sr -f keeps the first burst of input without waiting for a terminal reply" {
+    command -v python3 >/dev/null || skip "python3 is needed for a pseudo-terminal"
+    enable_search
+    python3 - <<'PY'
+import os, subprocess, termios, time
+
+master, slave = os.openpty()
+try:
+    before = termios.tcgetattr(slave)
+    script = os.environ["SHUNPO_DIR"] + "/scripts/remove_bookmark.sh"
+    proc = subprocess.Popen([script, "-f"], stdin=slave, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        deadline = time.monotonic() + 3
+        while termios.tcgetattr(slave)[3] & termios.ICANON:
+            assert time.monotonic() < deadline
+            time.sleep(0.005)
+        os.write(master, b"second\n")
+        output, error = proc.communicate(timeout=5)
+        assert proc.returncode == 0, error
+        assert b"\x1b[6n" not in output + error
+        flags = termios.ECHO | termios.ICANON
+        assert termios.tcgetattr(slave)[3] & flags == before[3] & flags
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+finally:
+    os.close(master)
+    os.close(slave)
+PY
+    assert_equal "$(cat "$bookmarks")" "$HOME/first"
+}
+
+@test "UTF-8 queries and menu keys stay intact, including with the system Bash" {
+    export LC_ALL=C.UTF-8
+    enable_search
+    mkdir "$HOME/東京"
+    printf '%s\n' "$HOME/東京" >>"$bookmarks"
+    printf 'SHUNPO_SELECTION_KEYS="as東fghjkl;"\n' >>"$config"
+    sg <<<東
+    assert_equal "$PWD" "$HOME/東京"
+    cd "$HOME"
+    sg -f <<<$'東山\177京'
+    assert_equal "$PWD" "$HOME/東京"
+    assert grep -Fq -- '--filter=東京' "$HOME/calls"
 }

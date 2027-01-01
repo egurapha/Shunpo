@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -e
+unset CDPATH
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$ROOT/scripts/shell_setup.sh"
 
@@ -30,7 +31,33 @@ done
 
 mkdir -p "$INSTALL_DIR/scripts" "$DATA_DIR" "$CONFIG_DIR"
 INSTALL_DIR=$(cd "$INSTALL_DIR" && pwd)
+# A custom destination may already have its own scripts or VERSION file.
+# Check for collisions before copying anything or touching startup files.
+check_destination() {
+    if [[ -e $1 || -L $1 ]]; then
+        printf 'Shunpo: refusing to overwrite %s. Choose another installation directory.\n' "$1" >&2
+        exit 1
+    fi
+}
+if [[ ! -f $INSTALL_DIR/shunpo_cmd || ! -f $INSTALL_DIR/scripts/functions.sh ]]; then
+    check_destination "$INSTALL_DIR/shunpo_cmd"
+    for file in "$ROOT"/src/*.sh; do
+        check_destination "$INSTALL_DIR/scripts/${file##*/}"
+    done
+fi
+# Older releases did not own these filenames.
+if ! has_setup_commands "$INSTALL_DIR"; then
+    check_destination "$INSTALL_DIR/scripts/configure_fzf.sh"
+    check_destination "$INSTALL_DIR/scripts/help.sh"
+    check_destination "$INSTALL_DIR/scripts/prompt.sh"
+    check_destination "$INSTALL_DIR/scripts/VERSION"
+    if [[ ! $INSTALL_DIR/scripts -ef $ROOT/scripts ]]; then
+        check_destination "$INSTALL_DIR/scripts/shell_setup.sh"
+        check_destination "$INSTALL_DIR/scripts/confirm_uninstall.sh"
+    fi
+fi
 install -m 755 "$ROOT"/src/*.sh "$INSTALL_DIR/scripts/"
+install -m 644 "$ROOT/src/VERSION" "$INSTALL_DIR/scripts/"
 # An in-place install already has the checkout's setup scripts.
 if [[ ! $INSTALL_DIR/scripts -ef $ROOT/scripts ]]; then
     install -m 755 "$ROOT/scripts/shell_setup.sh" "$ROOT/scripts/confirm_uninstall.sh" "$INSTALL_DIR/scripts/"

@@ -49,6 +49,17 @@ update_startup() {
     rm -f "$tmp"
 }
 
+# Older installations may have an unrelated help.sh in the same directory.
+has_setup_commands() {
+    local script
+    for script in "$1/scripts/configure_fzf.sh" "$1/scripts/help.sh"; do
+        if [[ -f $script ]] && grep -Fq SHUNPO_FZF_PATH "$script"; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 # Both the repository script and the installed command remove the same files.
 remove_shunpo() {
     local keep_data="$1" script
@@ -60,14 +71,18 @@ remove_shunpo() {
     if [[ $keep_data == no ]]; then
         rm -f "$DATA_DIR/.shunpo_bookmarks" "$CONFIG_DIR/config"
     fi
-    for script in add_bookmark clear_bookmarks colors commands configure_fzf functions go_to_bookmark help \
-        jump_to_child jump_to_parent list_bookmarks navigate prompt remove_bookmark; do
+    # Legacy installations shared their scripts directory with user files.
+    if has_setup_commands "$PREVIOUS_DIR"; then
+        rm -f "$PREVIOUS_DIR/scripts/"{VERSION,configure_fzf.sh,help.sh,prompt.sh}
+        # The setup scripts belong to the checkout when installed in place.
+        if [[ ! -f $PREVIOUS_DIR/install.sh || ! -f $PREVIOUS_DIR/src/commands.sh ]]; then
+            rm -f "$PREVIOUS_DIR/scripts/confirm_uninstall.sh" "$PREVIOUS_DIR/scripts/shell_setup.sh"
+        fi
+    fi
+    for script in add_bookmark clear_bookmarks colors commands functions go_to_bookmark \
+        jump_to_child jump_to_parent list_bookmarks navigate remove_bookmark; do
         rm -f "$PREVIOUS_DIR/scripts/$script.sh"
     done
-    # The setup scripts belong to the checkout when installed in place.
-    if [[ ! -f $PREVIOUS_DIR/install.sh || ! -f $PREVIOUS_DIR/src/commands.sh ]]; then
-        rm -f "$PREVIOUS_DIR/scripts/confirm_uninstall.sh" "$PREVIOUS_DIR/scripts/shell_setup.sh"
-    fi
     # Leave directories containing other files alone.
     rmdir "$PREVIOUS_DIR/scripts" "$PREVIOUS_DIR" "$DATA_DIR" "$CONFIG_DIR" 2>/dev/null || :
     printf 'Uninstalled Shunpo.\n'

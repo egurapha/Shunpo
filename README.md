@@ -62,7 +62,7 @@ Pass a first-page key to `sg`, `sr`, or `sj` to skip the menu. With the default 
 
 ### Optional fuzzy search
 
-Run `shunpo fzf` to enable search, change the executable, or disable search. Confirm the detected fzf or enter its path. Shunpo tests it before saving the setting. Changes take effect immediately.
+Run `shunpo fzf` to enable or disable search. Press Enter to keep your settings. When asked about the detected executable, type `y` to use it or `n` to enter a different path. Shunpo tests it before saving. Use `shunpo fzf --path` to change the executable.
 
 Press `/` in `sg`, `sr`, `sj`, or `sd` to search across pages. Add `-f` to start in search mode, as in `sg -f`. If `/` is one of your selection keys, use `-f`.
 

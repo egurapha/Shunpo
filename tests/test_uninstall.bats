@@ -142,3 +142,32 @@ setup() {
     assert cmp saved-config "$config"
     refute [ -e "$install_dir/shunpo_cmd" ]
 }
+
+@test "a custom destination cannot overwrite an unrelated file or change the active installation" {
+    mkdir -p other/scripts
+    printf 'not Shunpo\n' >other/scripts/VERSION
+    cp "$HOME/.bashrc" before
+    run "$repo/install.sh" <<<$'other\nboth\nn'
+    assert_failure
+    assert_output --partial "refusing to overwrite"
+    assert_equal "$(cat other/scripts/VERSION)" "not Shunpo"
+    refute [ -e other/scripts/functions.sh ]
+    assert cmp "$HOME/.bashrc" before
+    assert_equal "$(head -n 1 "$XDG_DATA_HOME/shunpo/.install_dir")" "$install_dir"
+}
+
+@test "legacy installs leave unrelated scripts and VERSION files alone" {
+    cd "$install_dir/scripts"
+    rm configure_fzf.sh help.sh prompt.sh shell_setup.sh confirm_uninstall.sh
+    printf 'other project\n' >VERSION
+    printf 'other prompt\n' >prompt.sh
+    printf 'other help\n' >help.sh
+    cd "$HOME"
+    run "$repo/install.sh" <<<$'\nboth\nn'
+    assert_failure
+    assert_output --partial "refusing to overwrite"
+    "$repo/uninstall.sh"
+    assert_equal "$(cat "$install_dir/scripts/VERSION")" 'other project'
+    assert_equal "$(cat "$install_dir/scripts/prompt.sh")" 'other prompt'
+    assert_equal "$(cat "$install_dir/scripts/help.sh")" 'other help'
+}

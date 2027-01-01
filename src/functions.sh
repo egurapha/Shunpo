@@ -70,14 +70,29 @@ function shunpo_get_key_index() {
 shunpo_load_config
 
 # Default Bookmarks Path.
-SHUNPO_BOOKMARKS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/shunpo/"
+SHUNPO_BOOKMARKS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/shunpo"
 SHUNPO_BOOKMARKS_FILE="$SHUNPO_BOOKMARKS_DIR/.shunpo_bookmarks"
 
-function shunpo_print_header() {
+# Serialize only writes. Never hold a lock while waiting for a menu selection.
+# mkdir is atomic on both macOS and Linux, including systems without flock.
+function shunpo_lock_bookmarks() {
+    SHUNPO_BOOKMARK_LOCK="$SHUNPO_BOOKMARKS_FILE.lock"
+    if ! mkdir -m 700 "$SHUNPO_BOOKMARK_LOCK" 2>/dev/null; then
+        printf 'Shunpo: cannot lock bookmarks. Retry or check %s\n' "$SHUNPO_BOOKMARK_LOCK" >&2
+        return 1
+    fi
+    trap 'rm -f "$SHUNPO_BOOKMARK_LOCK/updated"; rmdir "$SHUNPO_BOOKMARK_LOCK"' EXIT
+}
+
+function shunpo_utf8_headers() {
     local charset="${LC_ALL:-${LC_CTYPE:-${LANG:-}}}"
+    [[ $SHUNPO_ASCII_HEADERS != 1 && ${TERM:-dumb} != dumb && $charset =~ [Uu][Tt][Ff]-?8 ]]
+}
+
+function shunpo_print_header() {
     local title="${1:-Shunpo}"
     local label="<$title>"
-    if [[ $SHUNPO_ASCII_HEADERS != 1 && ${TERM:-dumb} != dumb && $charset =~ [Uu][Tt][Ff]-?8 ]]; then
+    if shunpo_utf8_headers; then
         label="«${title}»"
     fi
     [[ -n ${1:-} ]] && label="Shunpo $label"
@@ -116,7 +131,7 @@ function shunpo_check_fzf() {
         return 1
     fi
     if [[ $SHUNPO_FZF_PATH != /* || ! -f $SHUNPO_FZF_PATH || ! -x $SHUNPO_FZF_PATH ]]; then
-        printf 'Shunpo: cannot run fzf at %s. Run "shunpo fzf" to configure it.\n' "$SHUNPO_FZF_PATH" >&2
+        printf 'Shunpo: cannot run fzf at %s. Run "shunpo fzf --path" to configure it.\n' "$SHUNPO_FZF_PATH" >&2
         return 1
     fi
 }
@@ -254,7 +269,7 @@ function shunpo_search_paths() {
     shunpo_search_loop "$@" || result=$?
     printf '%s' "$redraw"
     if ((result == 2)); then
-        printf 'Shunpo: fzf search failed. Run "shunpo fzf" to configure it.\n' >&2
+        printf 'Shunpo: fzf search failed. Run "shunpo fzf --path" to configure it.\n' >&2
         return 1
     fi
     return "$result"
@@ -314,7 +329,7 @@ function shunpo_search_loop() {
         # character widths and the cursor lands before the optional hint.
         printf '\n%s%s\n%s%s' "$rows" "$restore_cursor" "$prompt" "$show_cursor"
 
-        IFS= read -rsn1 input || return 1
+        shunpo_read_key || return 1
         printf '%s' "$hide_cursor"
         case "$input" in
             $'\t')
@@ -357,10 +372,28 @@ function shunpo_search_loop() {
     done
 }
 
+# Bash 3.2 reads one byte with read -n1, even in a UTF-8 locale. Complete
+# the character before classifying keys or handing a query to fzf.
+function shunpo_read_key() {
+    IFS= read -rsn1 input || return 1
+    if ((BASH_VERSINFO[0] < 4)) && [[ ${LC_ALL:-${LC_CTYPE:-${LANG:-}}} =~ [Uu][Tt][Ff]-?8 ]]; then
+        local LC_ALL=C size rest
+        case "$input" in
+            [$'\302'-$'\337']) size=1 ;;
+            [$'\340'-$'\357']) size=2 ;;
+            [$'\360'-$'\364']) size=3 ;;
+            *) return 0 ;;
+        esac
+        IFS= read -rsn"$size" rest || return 1
+        [[ ${#rest} == "$size" ]] || return 1
+        input+="$rest"
+    fi
+}
+
 # Read into the caller's local input. Ignore an inactive shortcut without
 # redrawing the menu or discarding a user-defined slash selection key.
 function shunpo_read_menu_key() {
-    while IFS= read -rsn1 input; do
+    while shunpo_read_key; do
         if [[ $input != / || $SHUNPO_SELECTION_KEYS == */* ]] || shunpo_check_fzf 2>/dev/null; then
             return 0
         fi
@@ -376,7 +409,7 @@ function shunpo_path_menu() {
     local page=0 per_page=10 pages start end count=$# padding=$#
     pages=$(((count + per_page - 1) / per_page))
 
-    # Reserve room once so a cursor-position query never consumes typed search text.
+    # Reserve room once for both the menu and the search prompt.
     if ((padding > per_page)); then
         padding=$((per_page + 1))
     fi
@@ -436,6 +469,10 @@ function shunpo_jump_to_parent_dir() {
     local parent_dirs=()
     if [[ $arg == -f ]]; then
         shunpo_check_fzf || return 1
+    fi
+    if [[ $current_dir == *$'\n'* ]]; then
+        printf 'Shunpo: cannot browse a path containing a newline.\n' >&2
+        return 1
     fi
     if [[ $current_dir == / ]]; then
         printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}No Parent Directories.${SHUNPO_RESET}"
@@ -499,8 +536,7 @@ function shunpo_jump_to_child_dir() {
     }
 
     while true; do
-        # Reuse the directory listing and cursor position when paging. A fresh
-        # cursor query here could consume the next key in a rapid sequence.
+        # Reuse the directory listing and cursor position when paging.
         if [[ $displayed_path != "$selected_path" ]]; then
             displayed_path="$selected_path"
             # Keep cached paths newline-delimited, including literal pipes in names.
@@ -640,28 +676,23 @@ function shunpo_jump_to_child_dir() {
     return 0
 }
 
-# Function to open several lines of space before writing when near the end of the terminal
-# to avoid visual issues.
+# Reserve space by scrolling, without reading terminal replies from stdin.
+# A cursor-position read can swallow keys typed before the terminal replies.
 function shunpo_add_space() {
-    local total_lines cursor_line lines_to_bottom i
+    local rows="$1" height i
     # Bash can run an INT trap before a silent single-key read restores echo.
     if [[ -t 0 && -z ${SHUNPO_TTY_STATE:-} ]]; then
         SHUNPO_TTY_STATE=$(stty -g 2>/dev/null) || SHUNPO_TTY_STATE=''
     fi
-    # Get total terminal lines.
-    total_lines=$(tput lines)
-
-    # Fetch the current cursor row position using ANSI escape codes.
-    cursor_line=$(IFS=';' read -rsdR -t 1 -p $'\033[6n' -a pos && printf '%s' "${pos[0]#*[}") || cursor_line=0
-    [[ $cursor_line =~ ^[1-9][0-9]*$ ]] || cursor_line=0
-
-    # Calculate lines from current position to bottom.
-    lines_to_bottom=$((total_lines - cursor_line))
-    if [ "$lines_to_bottom" -lt "$1" ]; then
-        for ((i = 0; i < $1; i++)); do
-            echo
+    if [[ -t 1 && ${TERM:-dumb} != dumb ]]; then
+        height=$(tput lines)
+        if ((rows >= height)); then
+            rows=$((height - 1))
+        fi
+        for ((i = 0; i < rows; i++)); do
+            printf '\n'
         done
-        tput cuu "$1"
+        ((rows > 0)) && tput cuu "$rows"
     fi
     tput ed
 }
@@ -706,6 +737,7 @@ function shunpo_cleanup() {
 
     # Clean up functions.
     unset -f shunpo_print_header
+    unset -f shunpo_utf8_headers
     unset -f shunpo_print_path
     unset -f shunpo_print_item
     unset -f shunpo_check_fzf
@@ -713,6 +745,7 @@ function shunpo_cleanup() {
     unset -f shunpo_search_paths
     unset -f shunpo_search_loop
     unset -f shunpo_read_escape_sequence
+    unset -f shunpo_read_key
     unset -f shunpo_read_menu_key
     unset -f shunpo_format_search_results
     unset -f shunpo_path_menu
@@ -725,6 +758,7 @@ function shunpo_cleanup() {
     unset -f shunpo_is_cached
     unset -f shunpo_handle_kill
     unset -f shunpo_load_config
+    unset -f shunpo_lock_bookmarks
     unset -f shunpo_get_key_index
     unset -f shunpo_cleanup
 }

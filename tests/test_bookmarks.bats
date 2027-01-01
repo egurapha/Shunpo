@@ -84,8 +84,7 @@ teardown() {
 @test "sg loads the bookmark menu in system Bash with POSIX mode enabled." {
     printf '%s\n' "$HOME" >"$SHUNPO_DIR/.shunpo_bookmarks"
 
-    # Supply the terminal cursor position, then select the first bookmark with a.
-    run /bin/bash --posix -O xpg_echo -c 'source "$SHUNPO_DIR/shunpo_cmd" && sg && [[ $PWD == "$HOME" ]]' <<<$'\033[1;1Ra'
+    run /bin/bash --posix -O xpg_echo -c 'source "$SHUNPO_DIR/shunpo_cmd" && sg && [[ $PWD == "$HOME" ]]' <<<a
     assert_success
     refute_output --partial -- '-e '
     assert_output --partial $'\033[36mShunpo «Go»\033[0m'
@@ -96,7 +95,7 @@ teardown() {
 @test "Bookmark menus shorten only home paths and highlight the final component." {
     local file="$SHUNPO_DIR/.shunpo_bookmarks"
     printf '%s\n' "$HOME/Projects/work/My App" "$HOME-other/Projects/My App" / >"$file"
-    run sl <<<$'\033[1;1Ra'
+    run sl <<<a
     assert_success
     assert_output --partial 'Shunpo «Bookmarks»'
     assert_output --partial $'\033[38;5;245m~/Projects/work/\033[0m\033[1m\033[37mMy App\033[0m'
@@ -104,7 +103,7 @@ teardown() {
     assert_output --partial $'\033[1m\033[37m/\033[0m'
     refute_output --partial '[1 / 1]'
 
-    run sr <<<$'\033[1;1Ra'
+    run sr <<<a
     assert_success
     assert_output --partial 'Shunpo «Remove»'
     assert_output --partial $'Removed bookmark:\033[0m '"$HOME/Projects/work/My App"
@@ -113,12 +112,12 @@ teardown() {
 
 @test "Headers fall back to single angle brackets for non-UTF-8 locales and ASCII settings." {
     printf '%s\n' "$HOME" >"$SHUNPO_DIR/.shunpo_bookmarks"
-    run env LC_ALL=C "$SHUNPO_DIR/scripts/list_bookmarks.sh" <<<$'\033[1;1Ra'
+    run env LC_ALL=C "$SHUNPO_DIR/scripts/list_bookmarks.sh" <<<a
     assert_success
     assert_output --partial 'Shunpo <Bookmarks>'
 
     printf 'SHUNPO_ASCII_HEADERS=1\n' >>"$XDG_CONFIG_HOME/shunpo/config"
-    run sg <<<$'\033[1;1Ra'
+    run sg <<<a
     assert_success
     assert_output --partial 'Shunpo <Go>'
 }
@@ -234,7 +233,28 @@ teardown() {
             original=$(trap -p INT)
             sg && [[ $PWD == "$HOME" ]] || exit 1
             sj s && [[ $i == 777 && $IFS == : && $(trap -p INT) == "$original" ]]
-        ' <<<$'\033[1;1Ra'
+        ' <<<a
         assert_success
     done
+}
+
+@test "concurrent bookmark writers cannot silently overwrite a pending update" {
+    local file="$SHUNPO_DIR/.shunpo_bookmarks"
+    sb
+    cp "$file" saved
+    mkdir "$file.lock" other
+    cd other
+    run sb
+    assert_failure
+    run sr a
+    assert_failure
+    run sc
+    assert_failure
+    assert cmp "$file" ../saved
+    rmdir "$file.lock"
+    sb
+    sr a
+    assert_equal "$(cat "$file")" "$PWD"
+    sc
+    refute [ -e "$file.lock" ]
 }

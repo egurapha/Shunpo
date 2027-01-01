@@ -44,28 +44,36 @@ teardown() {
     cd "$BATS_TEST_TMPDIR"
     mkdir "second" "first child"
 
-    # Select the first child and press Enter, answering both cursor queries.
-    sd <<<$'\033[1;1Ra\033[1;1R' >"$BATS_TEST_TMPDIR/menu"
+    # Select the first child and press Enter.
+    sd <<<a >"$BATS_TEST_TMPDIR/menu"
     assert_equal "$PWD" "$BATS_TEST_TMPDIR/first child"
     assert grep -q "No Child Directories" "$BATS_TEST_TMPDIR/menu"
 }
 
 @test "sd handles logical paths through symlinks and skips multiline names" {
-    local cursor=$'\033[1;1R'
     mkdir -p tree/child "tree/"$'aaa\nsecond'
     ln -s tree link
     cd link
-    sd <<<"${cursor}a${cursor}b${cursor}a${cursor}"
+    sd <<<"aba"
     assert_equal "$PWD" "$SHUNPO_TEST_DIR/link/child"
 }
 
 @test "sd accepts rapid page changes and selects the right row on the last page" {
-    local cursor=$'\033[1;1R' i
+    local i
     mkdir pages
     cd pages
     for ((i = 0; i < 130; i++)); do
         mkdir "$(printf 'dir %03d' "$i")"
     done
-    sd <<<"${cursor}npnnnnnnnnnnnn;${cursor}"
+    sd <<<"npnnnnnnnnnnnn;"
     assert_equal "$PWD" "$SHUNPO_TEST_DIR/pages/dir 129"
+}
+
+@test "sj cannot jump to a different directory when a parent ends with a newline" {
+    mkdir -p parent $'parent\n/child'
+    cd $'parent\n/child'
+    if sj s; then
+        return 1
+    fi
+    assert_equal "$PWD" "$SHUNPO_TEST_DIR/"$'parent\n/child'
 }

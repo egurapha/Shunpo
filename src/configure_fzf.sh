@@ -15,45 +15,66 @@ verify_fzf() {
 }
 
 configure_fzf() {
-    local config="${XDG_CONFIG_HOME:-$HOME/.config}/shunpo/config" binary='' detected disable=no
+    local config="${XDG_CONFIG_HOME:-$HOME/.config}/shunpo/config" binary='' detected current='' disable=no
     local assignment='^[[:space:]]*(export[[:space:]]+)?SHUNPO_FZF_PATH='
-    if [[ -f $config ]] && grep -Eq "$assignment" "$config"; then
-        if [[ $1 == --install ]]; then
-            ask_yes_no 'Change your existing fzf settings?' || return 0
-        else
-            printf 'Press Enter to choose another fzf executable.\n'
-        fi
-        if ask_yes_no 'Disable fzf search?'; then
-            disable=yes
-        elif [[ $? == 2 ]]; then
-            return 0
-        fi
-    elif [[ $1 == --install ]]; then
-        ask_yes_no 'Enable optional fzf search?' || return 0
+    # Read the last saved value without evaluating shell code from the config.
+    if [[ -f $config ]]; then
+        current=$(awk -v assignment="$assignment" 'sub(assignment, "") { value = $0 } END { print value }' "$config")
+        [[ $current == '""' || $current == "''" ]] && current=''
     fi
 
-    if [[ $disable == no ]]; then
-        if detected=$(type -P fzf) && ask_yes_no "Found $detected. Use and test this executable?" --decline-on-invalid; then
-            binary="$detected"
+    if [[ $1 == --install && -n $current ]]; then
+        ask_yes_no 'Change your existing fzf settings?' || return 0
+        printf 'fzf: %s\nNew path, "off" to disable, or Enter to keep: ' "$current" >&2
+        read -r binary || return 0
+        [[ -n $binary ]] || return 0
+        if [[ $binary == off ]]; then
+            disable=yes
+            binary=''
         fi
-        while true; do
-            if [[ -z $binary ]]; then
-                printf 'Path to fzf to test (Enter to skip): ' >&2
+    elif [[ -n $current && $1 != --path ]]; then
+        ask_yes_no 'Disable fzf search?' || return 0
+        disable=yes
+    else
+        if [[ $1 == --install ]]; then
+            ask_yes_no 'Enable optional fzf search?' || return 0
+        elif [[ -z $current ]]; then
+            ask_yes_no 'Enable fzf search?' || return 0
+        fi
+        if [[ $1 != --path ]] && detected=$(type -P fzf); then
+            if [[ $1 == --install ]]; then
+                if ask_yes_no "Found $detected. Use and test this executable?" --decline-on-invalid; then
+                    binary="$detected"
+                fi
+            else
+                printf 'Use %s? [y/N] ' "$detected" >&2
                 read -r binary || return 0
-                [[ -n $binary ]] || return 0
+                case "$binary" in
+                    [Yy] | [Yy][Ee][Ss]) binary="$detected" ;;
+                    '') return 0 ;;
+                    *) binary='' ;;
+                esac
             fi
-            case "$binary" in
-                /*) ;;
-                \~/*) binary="$HOME/${binary#*/}" ;;
-                *) binary="$PWD/$binary" ;;
-            esac
-            if verify_fzf "$binary"; then
-                break
-            fi
-            printf 'Could not verify fzf at %s. Try another path.\n' "$binary" >&2
-            binary=
-        done
+        fi
     fi
+
+    while [[ $disable == no ]]; do
+        if [[ -z $binary ]]; then
+            printf 'fzf path (Enter to skip): ' >&2
+            read -r binary || return 0
+            [[ -n $binary ]] || return 0
+        fi
+        case "$binary" in
+            /*) ;;
+            \~/*) binary="$HOME/${binary#*/}" ;;
+            *) binary="$PWD/$binary" ;;
+        esac
+        if verify_fzf "$binary"; then
+            break
+        fi
+        printf 'Could not verify fzf at %s. Try another path.\n' "$binary" >&2
+        binary=
+    done
 
     # Preserve other settings without executing the user's configuration.
     mkdir -p "${config%/*}"
@@ -66,7 +87,7 @@ configure_fzf() {
         printf 'SHUNPO_FZF_PATH=%q\n' "$binary" >>"$tmp"
     fi
     cat "$tmp" >"$config"
-    if [[ $disable == yes ]]; then
+    if [[ -z $binary ]]; then
         printf 'fzf search disabled.\n'
     else
         printf 'fzf search enabled. Use -f with sg, sr, sj, or sd.\n'

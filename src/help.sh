@@ -1,10 +1,22 @@
 #!/usr/bin/env bash
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || exit 1
+version=$(<"$script_dir/VERSION")
 # Shells opened before an upgrade also forward all shunpo arguments here.
 case "$#:${1:-}" in
     0: | 1:-h | 1:--help) ;;
+    1:--version)
+        printf 'Shunpo v%s\n' "$version"
+        exit 0
+        ;;
     1:fzf) exec "$script_dir/configure_fzf.sh" ;;
+    2:fzf)
+        if [[ $2 != --path ]]; then
+            printf 'Usage  shunpo fzf [--path]\n' >&2
+            exit 2
+        fi
+        exec "$script_dir/configure_fzf.sh" --path
+        ;;
     1:uninstall)
         if [[ -f $script_dir/../bin/shunpo_init ]]; then
             printf '%s\n' 'Remove Shunpo through Nix and remove the shunpo_init line from your shell startup files.' \
@@ -18,7 +30,7 @@ case "$#:${1:-}" in
         exec "$script_dir/confirm_uninstall.sh"
         ;;
     *)
-        printf 'Usage  shunpo [-h | --help | fzf | uninstall]\n' >&2
+        printf 'Usage  shunpo [-h | --help | --version | fzf | uninstall]\n' >&2
         exit 2
         ;;
 esac
@@ -36,16 +48,17 @@ fi
 source "$script_dir/functions.sh" >/dev/null
 
 section() {
-    printf '%s%s[%s]%s\n' "$SHUNPO_BOLD" "$SHUNPO_GREEN" "$1" "$SHUNPO_RESET"
+    printf '%s[%s]%s\n' "$SHUNPO_ORANGE" "$1" "$SHUNPO_RESET"
 }
 
 row() {
-    local label="$1" text="$2" color="$SHUNPO_ORANGE" width=18
-    [[ $label == sc || $label == 'shunpo uninstall' ]] && color="$SHUNPO_RED"
+    local label="$1" text="$2" width=18
+    local color="$SHUNPO_BOLD$SHUNPO_WHITE"
+    local description="$SHUNPO_RESET$SHUNPO_DIM$text$SHUNPO_RESET"
     if ((2 + width + ${#text} > columns)); then
-        printf '  %s%s%s\n    %s\n' "$color" "$label" "$SHUNPO_RESET" "$text"
+        printf '  %s%s\n    %s\n' "$color" "$label" "$description"
     else
-        printf '  %s%-*s%s%s\n' "$color" "$width" "$label" "$SHUNPO_RESET" "$text"
+        printf '  %s%-*s%s\n' "$color" "$width" "$label" "$description"
     fi
 }
 
@@ -65,7 +78,37 @@ else
     status='unavailable'
 fi
 
-shunpo_print_header
+banner() {
+    local title="<Shunpo>  v$version" rule
+    local color="${SHUNPO_BOLD}${SHUNPO_CYAN}"
+    # Keep the title searchable in redirected output and compact on narrow screens.
+    if [[ -t 1 && ${TERM:-dumb} != dumb ]] && ((columns >= 46 && ${#version} <= 8)); then
+        rule='+--------------------------------------------+'
+        printf '%s\n' "$color$rule" \
+            '|      _____ __                              |' \
+            '|     / ___// /_  __  ______  ____  ____     |' \
+            '|     \__ \/ __ \/ / / / __ \/ __ \/ __ \    |' \
+            '|    ___/ / / / / /_/ / / / / /_/ / /_/ /    |' \
+            '|   /____/_/ /_/\__,_/_/ /_/ .___/\____/     |'
+        printf '|                         /_/%12s    |\n' "v$version"
+        printf '%s\n' "$rule$SHUNPO_RESET"
+        return
+    fi
+    # Measure the ASCII title so both bracket styles have the same display width.
+    local inner=$((${#title} + 2))
+    if shunpo_utf8_headers; then
+        title="«Shunpo»  v$version"
+    fi
+    if ((columns < inner + 2)) || [[ ${TERM:-dumb} == dumb ]]; then
+        printf '%s\n' "$color$title$SHUNPO_RESET"
+        return
+    fi
+    printf -v rule '%*s' "$inner" ''
+    rule="+${rule// /-}+"
+    printf '%s\n' "$color$rule" "| $title |" "$rule$SHUNPO_RESET"
+}
+
+banner
 section 'Commands'
 row sb 'Bookmark here'
 row sl 'List bookmarks'

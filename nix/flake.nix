@@ -6,7 +6,9 @@
 
   outputs = { self, nixpkgs }:
     let
-      supportedSystems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
+      # Intel macOS is available when using a Nixpkgs input that still supports it.
+      supportedSystems = builtins.filter (system: builtins.elem system nixpkgs.lib.systems.flakeExposed)
+        [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
       forAllSystems = f: nixpkgs.lib.genAttrs supportedSystems (system:
         let pkgs = import nixpkgs { inherit system; };
         in f pkgs
@@ -18,7 +20,7 @@
           default = self.packages.${pkgs.stdenv.hostPlatform.system}.shunpo;
           shunpo = pkgs.stdenvNoCC.mkDerivation {
             pname = "shunpo";
-            version = "1.0.5";
+            version = nixpkgs.lib.removeSuffix "\n" (builtins.readFile ../src/VERSION);
             src = builtins.path { path = ../src; };
             buildInputs = [ pkgs.bash ];
 
@@ -71,28 +73,32 @@ INIT_EOF
         } ''
           export TERM=xterm-256color
           export init=${self.packages.${pkgs.stdenv.hostPlatform.system}.shunpo}/bin/shunpo_init
-          # Answer the cursor queries for sl, sg, and both levels of sd.
-          cursor=$'\033[1;1R'
           for shell in ${pkgs.bash}/bin/bash ${pkgs.zsh}/bin/zsh; do
             shell_name=$(basename "$shell")
             echo "Testing ''${shell_name^} ($shell)"
             export HOME="$TMPDIR/$shell_name"
-            mkdir -p "$HOME/parent/first child"
+            mkdir -p "$HOME/parent/first child" "$HOME/parent/second"
             "$shell" -c '
               source "$init" &&
+              [[ $(shunpo --version) == "Shunpo v${self.packages.${pkgs.stdenv.hostPlatform.system}.shunpo.version}" ]] &&
               shunpo >help.txt && grep -Fxq "[Commands]" help.txt &&
               grep -Fxq "[Navigation]" help.txt && grep -Fxq "[Setup]" help.txt &&
               grep -Fxq "[Configuration]" help.txt &&
-              shunpo fzf <<<y && shunpo >help.txt && grep -Fq "enabled (" help.txt &&
+              printf "y\ny\n" | shunpo fzf && shunpo >help.txt && grep -Fq "enabled (" help.txt &&
+              cd "$HOME/parent/first child" && sb && cd ../second && sb &&
+              sj -f <<<parent && [[ "$PWD" == "$HOME/parent" ]] &&
+              sd -f <<<scnd && [[ "$PWD" == "$HOME/parent/second" ]] &&
+              sg -f <<<frst && [[ "$PWD" == "$HOME/parent/first child" ]] &&
+              sr -f <<<scnd && ! sg s &&
               shunpo fzf <<<y && shunpo >help.txt && grep -Fq "disabled" help.txt &&
               shunpo uninstall </dev/null >removal.txt && grep -q "Nix" removal.txt &&
               test -f "$HOME/.config/shunpo/config" &&
-              cd "$HOME/parent/first child" && sb && sl &&
+              sl <<<a &&
               sj s && [[ "$PWD" == "$HOME/parent" ]] &&
-              sg && [[ "$PWD" == "$HOME/parent/first child" ]] &&
-              sj s && sd && [[ "$PWD" == "$HOME/parent/first child" ]] &&
+              sg <<</a && [[ "$PWD" == "$HOME/parent/first child" ]] &&
+              sj s && sd <<</a && [[ "$PWD" == "$HOME/parent/first child" ]] &&
               sr a && sb && sc
-            ' <<<"''${cursor}a''${cursor}/a''${cursor}/a$cursor" >menu.log || {
+            ' </dev/null >menu.log || {
               cat menu.log
               exit 1
             }

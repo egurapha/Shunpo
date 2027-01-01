@@ -19,7 +19,6 @@ setup() {
     unset SHUNPO_DIR
     mkdir -p "$ZDOTDIR" "$HOME/parent/first child" "$HOME/parent/second"
     bookmarks="$XDG_DATA_HOME/shunpo/.shunpo_bookmarks"
-    cursor=$'\033[1;1R'
 }
 
 @test "the success message shows only the chosen shells before the shunpo command" {
@@ -59,7 +58,7 @@ setup() {
     printf '\n3\n' | ./install.sh
     assert_equal "$(grep -c shunpo_cmd "$HOME/.bashrc")" 1
     assert_equal "$(grep -c shunpo_cmd "$ZDOTDIR/.zshrc")" 1
-    run zsh -fc 'source "$ZDOTDIR/.zshrc" && sg && [[ $PWD == "$HOME/parent/first child" ]]' <<<"${cursor}0"
+    run zsh -fc 'source "$ZDOTDIR/.zshrc" && sg && [[ $PWD == "$HOME/parent/first child" ]]' <<<"0"
     assert_success
     assert_output --partial 'Shunpo «Go»'
     assert_output --partial $'\033[38;5;208m0\033[0m] '
@@ -115,7 +114,7 @@ setup() {
         cd "$HOME/parent/first child" && sb && cd .. && sb || exit 1
         sl && sg a && [[ $PWD == "$HOME/parent/first child" ]] || exit 1
         sr a && sg a && [[ $PWD == "$HOME/parent" ]] && sc
-    ' <<<"${cursor}a"
+    ' <<<"a"
     assert_success
     assert_output --partial 'Shunpo «Bookmarks»'
     assert_output --partial 'Removed bookmark'
@@ -129,7 +128,7 @@ setup() {
         source "$ZDOTDIR/.zshrc" && cd "$HOME/parent/second" || exit 1
         sj && [[ $PWD == "$HOME/parent" ]] || exit 1
         sd && [[ $PWD == "$HOME/parent/first child" ]]
-    ' <<<"${cursor}s${cursor}s${cursor}b${cursor}a${cursor}"
+    ' <<<"ssba"
     assert_success
     assert_output --partial 'Shunpo «Jump»'
     assert_output --partial 'Shunpo «Dive»'
@@ -148,7 +147,7 @@ setup() {
         sj 999 && exit 1
         sg && exit 1
         [[ $PWD == "$initial" ]]
-    ' <<<"${cursor}q"
+    ' <<<"q"
     assert_success
     assert_output --partial 'Bookmark is Empty'
     assert_output --partial 'Invalid Bookmark Selection'
@@ -162,7 +161,7 @@ setup() {
         mkdir "$HOME/dir $i"
         printf '%s\n' "$HOME/dir $i" >>"$bookmarks"
     done
-    run zsh -fc 'source "$HOME/.zshrc" && sg && [[ $PWD == "$HOME/dir 10" ]]' <<<"${cursor}npna"
+    run zsh -fc 'source "$HOME/.zshrc" && sg && [[ $PWD == "$HOME/dir 10" ]]' <<<"npna"
     assert_success
     assert_output --partial '[2 / 2]'
 }
@@ -181,4 +180,14 @@ setup() {
     assert [ -L "$ZDOTDIR/.zshrc" ]
     assert_equal "$(cat "$HOME/settings")" 'setopt extendedglob'
     refute [ -s "$HOME/.bashrc" ]
+}
+
+@test "CDPATH cannot redirect a relative installation or corrupt its startup path" {
+    local repo="$PWD"
+    mkdir -p "$HOME/other/app"
+    cd "$HOME"
+    printf 'app\nboth\nn\n' | CDPATH="$HOME/other:." "$repo/install.sh"
+    run zsh -fc 'source "$ZDOTDIR/.zshrc" && [[ $SHUNPO_DIR == "$HOME/app" ]] && shunpo --version'
+    assert_success
+    refute [ -e "$HOME/other/app/shunpo_cmd" ]
 }

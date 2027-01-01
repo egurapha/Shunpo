@@ -22,6 +22,7 @@ if [[ $current_dir == *$'\n'* ]]; then
 fi
 
 mkdir -p "$SHUNPO_BOOKMARKS_DIR" || exit 1
+shunpo_lock_bookmarks || exit 1
 current_bookmarks=0
 separator=''
 if [[ -f $SHUNPO_BOOKMARKS_FILE ]]; then

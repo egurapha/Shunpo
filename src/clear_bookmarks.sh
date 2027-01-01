@@ -16,6 +16,7 @@ if [ ! -f "$SHUNPO_BOOKMARKS_FILE" ] || [ ! -s "$SHUNPO_BOOKMARKS_FILE" ]; then
     exit 1
 
 else
+    shunpo_lock_bookmarks || exit 1
     rm "$SHUNPO_BOOKMARKS_FILE" || exit 1
     printf '%s\n' "${SHUNPO_RED}${SHUNPO_BOLD}Cleared Bookmarks.${SHUNPO_RESET}"
 fi
