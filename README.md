@@ -29,7 +29,8 @@ For Nix installation, click [here](nix/NixREADME.md).
 
 Tutorial
 ----
-Click [here](https://www.youtube.com/watch?v=TN66A3MPo50) for a video tutorial.  
+The [video tutorial](https://www.youtube.com/watch?v=TN66A3MPo50) covers the basics. Shunpo now also supports Zsh, fuzzy search, and custom hotkeys.
+
 <img src="assets/shunpo_demo.gif" width="600" height="auto" alt="Shunpo Demo">
 
 Commands
