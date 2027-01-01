@@ -3,6 +3,11 @@
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/shunpo"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/shunpo"
 BASHRC="$HOME/.bashrc"
+BASH_STARTUP="$BASHRC"
+# Creating .bash_profile can prevent Bash from reading .bash_login or .profile.
+if [[ -f $HOME/.bash_profile && $(uname -s) == Darwin ]]; then
+    BASH_STARTUP="$HOME/.bash_profile"
+fi
 ZSHRC="${ZDOTDIR:-$HOME}/.zshrc"
 PREVIOUS_DIR="$DATA_DIR"
 PREVIOUS_ZSHRC=
@@ -25,6 +30,19 @@ setup_colors() {
         source "$1"
     else
         SHUNPO_GREEN='' SHUNPO_ORANGE='' SHUNPO_RESET=''
+    fi
+}
+
+update_bash_startup() {
+    local action="$1"
+    update_startup "$BASH_STARTUP" "$action"
+    # Older installs used .bashrc even when a login profile existed.
+    if [[ $BASH_STARTUP != "$BASHRC" && -f $BASHRC && ! $BASH_STARTUP -ef $BASHRC ]]; then
+        if [[ $action == install ]]; then
+            update_startup "$BASHRC" uninstall
+        else
+            update_startup "$BASHRC" "$action"
+        fi
     fi
 }
 
@@ -98,7 +116,7 @@ confirm_uninstall() {
 
 remove_shunpo() {
     local keep_data="$1" script
-    update_startup "$BASHRC" uninstall
+    update_bash_startup uninstall
     if [[ -n $PREVIOUS_ZSHRC ]]; then
         update_startup "$PREVIOUS_ZSHRC" uninstall
     fi

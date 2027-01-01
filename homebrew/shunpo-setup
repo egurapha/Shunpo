@@ -1,0 +1,33 @@
+#!/bin/sh
+# Only edit a startup file when the user explicitly runs setup.
+set -eu
+
+case "$*" in
+    bash)
+        rc="$HOME/.bashrc"
+        if [ -f "$HOME/.bash_profile" ] && [ "$(uname -s)" = Darwin ]; then
+            rc="$HOME/.bash_profile"
+        fi
+        ;;
+    zsh) rc="${ZDOTDIR:-$HOME}/.zshrc" ;;
+    *)
+        echo "Usage: shunpo-setup bash|zsh" >&2
+        exit 2
+        ;;
+esac
+
+# Resolve the stable opt path once, never during shell startup.
+prefix=$(brew --prefix shunpo)
+init="$prefix/share/shunpo/shunpo.sh"
+if [ ! -r "$init" ]; then
+    echo "Missing Homebrew initialization file: $init" >&2
+    exit 1
+fi
+
+if [ -f "$rc" ] && grep -E '^[^#]*source ' "$rc" | grep -Fq -- "$init"; then
+    echo "Shunpo is already configured in $rc."
+    exit 0
+fi
+
+printf '\nif [ -r "%s" ]; then source "%s"; fi\n' "$init" "$init" >>"$rc"
+echo "Added Shunpo to $rc. Open a new terminal to use it."

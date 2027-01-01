@@ -9,35 +9,17 @@ class Shunpo < Formula
 
   def install
     libexec.install "src" => "scripts"
+    bin.install "homebrew/shunpo-setup"
     (pkgshare/"shunpo.sh").write <<~SH
       export SHUNPO_DIR="#{opt_libexec}"
       source "$SHUNPO_DIR/scripts/commands.sh"
     SH
 
-    # Only edit a startup file when the user explicitly runs setup.
-    (bin/"shunpo-setup").write <<~SH
-      #!/bin/sh
-      set -eu
-      case "$*" in
-        bash) rc="$HOME/.bashrc" ;;
-        zsh) rc="${ZDOTDIR:-$HOME}/.zshrc" ;;
-        *) echo "Usage: shunpo-setup bash|zsh" >&2; exit 2 ;;
-      esac
-      if [ -f "$rc" ] && grep -q '^[^#]*source .*shunpo/shunpo[.]sh' "$rc"; then
-        echo "Shunpo is already configured in $rc."
-      else
-        init="#{opt_pkgshare}/shunpo.sh"
-        printf '\\nif [ -r "%s" ]; then source "%s"; fi\\n' "$init" "$init" >> "$rc"
-        echo "Added Shunpo to $rc. Open a new terminal to use it."
-      fi
-    SH
-    chmod 0755, bin/"shunpo-setup"
-
     # Route the upstream uninstall command to Homebrew without editing shell startup files.
     (libexec/"scripts/confirm_uninstall.sh").write <<~SH
       #!/bin/sh
       echo 'Run "brew uninstall shunpo" to remove Shunpo.'
-      echo 'You can also remove the shunpo.sh line from your .bashrc or .zshrc.'
+      echo 'You can also remove the shunpo.sh line from .bash_profile, .bashrc or .zshrc.'
     SH
     chmod 0755, libexec/"scripts/confirm_uninstall.sh"
   end

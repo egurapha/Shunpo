@@ -75,10 +75,10 @@ EOF_CONFIG
 fi
 
 if [[ $shells == bash || $shells == both ]]; then
-    update_startup "$BASHRC" install
+    update_bash_startup install
 elif [[ $INSTALL_DIR != "$PREVIOUS_DIR" ]]; then
     # Keep existing integrations on the same copy without enabling new ones.
-    update_startup "$BASHRC" relocate
+    update_bash_startup relocate
 fi
 if [[ $shells == zsh || $shells == both ]]; then
     if [[ -n $PREVIOUS_ZSHRC && $PREVIOUS_ZSHRC != "$ZSHRC" ]]; then
@@ -95,7 +95,7 @@ setup_colors "$ROOT/src/colors.sh"
 printf '\n%sShunpo installed successfully!%s\n\n' "$SHUNPO_GREEN" "$SHUNPO_RESET"
 printf 'Open a new terminal or run the command below for your shell.\n'
 if [[ $shells == bash || $shells == both ]]; then
-    printf '  Bash  source %q\n' "$BASHRC"
+    printf '  Bash  source %q\n' "$BASH_STARTUP"
 fi
 if [[ $shells == zsh || $shells == both ]]; then
     printf '  Zsh   source %q\n' "$ZSHRC"

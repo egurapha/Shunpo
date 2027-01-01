@@ -1,6 +1,6 @@
 # Shunpo for Homebrew Core
 
-The formula still points to [v1.1.0](https://github.com/egurapha/Shunpo/releases/tag/v1.1.0), which predates automatic fzf detection.
+The draft formula still points to [v1.1.0](https://github.com/egurapha/Shunpo/releases/tag/v1.1.0), which lacks [shunpo-setup](shunpo-setup). Use the local build below until the helper ships.
 Once v1.1.1 is published, update the formula's URL and SHA-256 and rerun the package checks before submitting.
 Only [shunpo.rb](shunpo.rb) goes into `Homebrew/homebrew-core` at `Formula/s/shunpo.rb`.
 The [development scripts](dev_scripts/) and [PR draft](pull-request.md) stay here.
@@ -17,12 +17,13 @@ From the repository root, use `install` for the first build or `reinstall` to up
 ```
 
 The helper uses your Homebrew installation and a dedicated `local/shunpo-test`
-tap. Each build packages the current `src/` and `LICENSE`, including uncommitted
+tap. Each build packages `src/`, `homebrew/shunpo-setup` and `LICENSE`, including uncommitted
 changes. `test` runs `brew test` and the Bash and Zsh checks on the installed copy.
 The helper leaves startup files, bookmarks and configuration alone and refuses
 to replace Shunpo from another tap. Uninstalling keeps the local tap for reuse.
 For persistent setup, run `shunpo-setup bash` or `shunpo-setup zsh`, then open
-a new terminal. Each command updates only the selected shell's startup file.
+a new terminal. Bash setup uses an existing `.bash_profile` on macOS and
+`.bashrc` otherwise. Zsh setup uses `.zshrc` and respects `ZDOTDIR`.
 
 To try Shunpo in the current shell, run
 
@@ -74,7 +75,7 @@ automatic detection and fuzzy search when `fzf` is on `PATH`.
 
 Homebrew manages upgrades and removal. Run `brew uninstall shunpo` to remove the
 package. Bookmarks and configuration stay in their usual locations. You can
-remove the `shunpo.sh` line from `.bashrc` or `.zshrc`, or keep it for a reinstall.
+remove the `shunpo.sh` line from your shell's startup file or keep it for a reinstall.
 
 ## Submit
 

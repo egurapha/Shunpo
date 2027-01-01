@@ -48,7 +48,7 @@ case "$1" in
         else
             brew uninstall --formula "$formula"
         fi
-        for rc in "$HOME/.bashrc" "${ZDOTDIR:-$HOME}/.zshrc"; do
+        for rc in "$HOME/.bashrc" "$HOME/.bash_profile" "${ZDOTDIR:-$HOME}/.zshrc"; do
             if [[ -f $rc ]] && grep -q '^[^#]*source .*shunpo/shunpo[.]sh' "$rc"; then
                 printf 'You can remove the shunpo.sh line from %s.\n' "$rc"
             fi
@@ -86,7 +86,7 @@ version=$(<src/VERSION)
 archive=$dir/shunpo-$version.tar.gz
 work=$(mktemp -d "$dir/.shunpo.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
-COPYFILE_DISABLE=1 tar -czf "$work/source.tar.gz" src LICENSE
+COPYFILE_DISABLE=1 tar -czf "$work/source.tar.gz" src LICENSE homebrew/shunpo-setup
 hash=$(shasum -a 256 "$work/source.tar.gz" | cut -d' ' -f1)
 awk -v archive="$archive" -v hash="$hash" '
     /^  url / { print "  url \"file://" archive "\""; urls++; next }
