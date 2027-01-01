@@ -1,5 +1,5 @@
 {
-  description = "Shunpo: A minimalist bash tool for quick directory navigation";
+  description = "Shunpo: A minimalist shell tool for quick directory navigation";
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
   };
@@ -15,12 +15,12 @@
     {
       packages = forAllSystems
         (pkgs: {
-          default = self.packages.${pkgs.system}.shunpo;
-          shunpo = pkgs.stdenv.mkDerivation {
+          default = self.packages.${pkgs.stdenv.hostPlatform.system}.shunpo;
+          shunpo = pkgs.stdenvNoCC.mkDerivation {
             pname = "shunpo";
             version = "1.0.5";
             src = builtins.path { path = ../src; };
-            buildInputs = [ pkgs.bash pkgs.shfmt ];
+            buildInputs = [ pkgs.bash ];
 
             installPhase = ''
               # Generate installation directories and files.
@@ -28,21 +28,6 @@
               SCRIPT_DIR=$out/scripts
               mkdir -p $INSTALL_DIR
               mkdir -p $SCRIPT_DIR
-
-              # Define commands.
-              SHUNPO_CMD=$SCRIPT_DIR/shunpo_cmd
-              touch $SHUNPO_CMD
-
-              cat > "$SHUNPO_CMD" <<EOF
-#!/usr/bin/env bash
-sj() { source "$SCRIPT_DIR/jump_to_parent.sh" "\$@"; }
-sd() { source "$SCRIPT_DIR/jump_to_child.sh"; }
-sb() { "$SCRIPT_DIR/add_bookmark.sh"; }
-sr() { "$SCRIPT_DIR/remove_bookmark.sh" "\$@"; }
-sg() { source "$SCRIPT_DIR/go_to_bookmark.sh" "\$@"; }
-sl() { "$SCRIPT_DIR/list_bookmarks.sh"; }
-sc() { "$SCRIPT_DIR/clear_bookmarks.sh"; }
-EOF
 
               # Store scripts in SCRIPTS_DIR.
               cp $src/* $SCRIPT_DIR
@@ -65,13 +50,14 @@ CONFIG_EOF
 fi
 unset SHUNPO_CONFIG_DIR SHUNPO_CONFIG_FILE
 INIT_EOF
-              echo "source $SHUNPO_CMD" >> "$SHUNPO_INIT"
+              echo "export SHUNPO_DIR=$out" >> "$SHUNPO_INIT"
+              echo "source $SCRIPT_DIR/commands.sh" >> "$SHUNPO_INIT"
               chmod +x $SHUNPO_INIT # not necessary, but keep for auto-complete.
             '';
 
 
             meta = {
-              description = "Shunpo: A minimalist bash tool for quick directory navigation";
+              description = "Shunpo: A minimalist shell tool for quick directory navigation";
               license = nixpkgs.lib.licenses.mit;
               maintainers = [ "egurapha" ];
               platforms = supportedSystems;
@@ -79,9 +65,38 @@ INIT_EOF
           };
         });
 
+      checks = forAllSystems (pkgs: {
+        shells = pkgs.runCommand "shunpo-shells" {
+          nativeBuildInputs = [ pkgs.ncurses ];
+        } ''
+          export TERM=xterm-256color
+          export init=${self.packages.${pkgs.stdenv.hostPlatform.system}.shunpo}/bin/shunpo_init
+          # Answer the cursor queries for sl, sg, and both levels of sd.
+          cursor=$'\033[1;1R'
+          for shell in ${pkgs.bash}/bin/bash ${pkgs.zsh}/bin/zsh; do
+            echo "Testing $shell"
+            export HOME="$TMPDIR/$(basename "$shell")"
+            mkdir -p "$HOME/parent/first child"
+            "$shell" -c '
+              source "$init" &&
+              cd "$HOME/parent/first child" && sb && sl &&
+              sj 1 && [[ "$PWD" == "$HOME/parent" ]] &&
+              sg && [[ "$PWD" == "$HOME/parent/first child" ]] &&
+              sj 1 && sd && [[ "$PWD" == "$HOME/parent/first child" ]] &&
+              sr 0 && sb && sc
+            ' <<<"''${cursor}0''${cursor}0''${cursor}0$cursor" >menu.log || {
+              cat menu.log
+              exit 1
+            }
+            echo "All seven commands passed in $(basename "$shell")"
+          done
+          touch "$out"
+        '';
+      });
+
       devShells = forAllSystems (pkgs: {
         shunpo = pkgs.mkShell {
-          buildInputs = [ pkgs.bash ];
+          buildInputs = [ pkgs.bash pkgs.zsh pkgs.bats ];
         };
       });
     };

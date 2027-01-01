@@ -1,69 +1,22 @@
 #!/usr/bin/env bash
+set -e
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$ROOT/shell_setup.sh"
 
-BASHRC="$HOME/.bashrc"
-source "$BASHRC"
+if [[ ! -f "$PREVIOUS_DIR/shunpo_cmd" || ! -f "$PREVIOUS_DIR/scripts/functions.sh" ]]; then
+    printf 'No Shunpo installation found.\n' >&2
+    exit 1
+fi
 
-uninstall() {
-    # Remove commands file.
-    echo "Uninstalling..."
-    SHUNPO_CMD="$SHUNPO_DIR/shunpo_cmd"
-    if [ -f "$SHUNPO_CMD" ]; then
-        rm "$SHUNPO_CMD"
-        echo "Removed $SHUNPO_CMD"
-    fi
-
-    # Remove bookmarks file.
-    SHUNPO_BOOKMARKS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/shunpo"
-    SHUNPO_BOOKMARKS_FILE="$SHUNPO_BOOKMARKS_DIR/.shunpo_bookmarks"
-    if [ -f "$SHUNPO_BOOKMARKS_FILE" ]; then
-        rm "$SHUNPO_BOOKMARKS_FILE"
-        echo "Removed $SHUNPO_BOOKMARKS_FILE"
-    fi
-
-    # Remove config file and directory.
-    SHUNPO_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/shunpo"
-    SHUNPO_CONFIG_FILE="$SHUNPO_CONFIG_DIR/config"
-    if [ -f "$SHUNPO_CONFIG_FILE" ]; then
-        rm "$SHUNPO_CONFIG_FILE"
-        echo "Removed $SHUNPO_CONFIG_FILE"
-    fi
-    if [ -d "$SHUNPO_CONFIG_DIR" ]; then
-        rmdir "$SHUNPO_CONFIG_DIR" 2>/dev/null && echo "Removed $SHUNPO_CONFIG_DIR"
-    fi
-
-    # Remove scripts and directories.
-    if [ -z "$SHUNPO_DIR" ]; then
-        echo "No Installation Found."
-        exit 1
-    else
-        cd "${SHUNPO_DIR}"/scripts
-        rm jump_to_parent.sh
-        rm jump_to_child.sh
-        rm add_bookmark.sh
-        rm remove_bookmark.sh
-        rm go_to_bookmark.sh
-        rm list_bookmarks.sh
-        rm clear_bookmarks.sh
-        rm functions.sh
-        rm colors.sh
-        cd ..
-        rmdir "${SHUNPO_DIR}"/scripts
-        cd ..
-        rmdir "$SHUNPO_DIR"
-        echo "Removed $SHUNPO_DIR"
-        unset SHUNPO_DIR
-    fi
-
-    # Remove SHUNPO_CMD source in bashrc.
-    temp_file=$(mktemp)
-    sed '/^source .*\/shunpo_cmd$/d' "$BASHRC" >"$temp_file"
-    mv "$temp_file" "$BASHRC"
-
-    # Remove SHUNPO_DIR export in bashrc.
-    temp_file=$(mktemp)
-    grep -v '^export SHUNPO_DIR=' "$BASHRC" >"$temp_file"
-    mv "$temp_file" "$BASHRC"
-}
-
-uninstall
-echo "Done."
+update_startup "$BASHRC" uninstall
+if [[ -n $PREVIOUS_ZSHRC ]]; then
+    update_startup "$PREVIOUS_ZSHRC" uninstall
+fi
+rm -f "$PREVIOUS_DIR/shunpo_cmd" "$DATA_DIR/.install_dir" "$DATA_DIR/.shunpo_bookmarks" "$CONFIG_DIR/config"
+for script in add_bookmark clear_bookmarks colors commands functions go_to_bookmark \
+    jump_to_child jump_to_parent list_bookmarks navigate remove_bookmark; do
+    rm -f "$PREVIOUS_DIR/scripts/$script.sh"
+done
+# Leave directories containing other files alone.
+rmdir "$PREVIOUS_DIR/scripts" "$PREVIOUS_DIR" "$DATA_DIR" "$CONFIG_DIR" 2>/dev/null || :
+printf 'Uninstalled Shunpo.\n'

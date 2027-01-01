@@ -1,17 +1,28 @@
 # Shunpo with Nix ❄️
-A nix flake for Shunpo is provided at `nix/flake.nix`.  The nix flake can either be built for testing, or fully installed.
+Shunpo provides a Nix flake at `nix/flake.nix`.
+
+Testing without installing
+---
+From the repository root, run
+
+```sh
+nix flake check ./nix --no-write-lock-file -L
+```
+
+This runs all seven packaged commands in Bash and zsh, each with its own temporary home directory. Your shell startup files, bookmarks, and Nix profile stay unchanged.
 
 Building
 ---   
 1. Within the `nix/` directory, run `nix build .` which will generate a folder called `result/`.  
-2. Intialize Shunpo by running `source result/bin/shunpo_init`.
+2. Initialize Shunpo in Bash or zsh with `source result/bin/shunpo_init`.
 
 Installation
 ---
 To install Shunpo using the nix flake,
 1. Run `nix profile install .#shunpo` within the `nix/` directory.
-2. Start a new terminal session and initialize Shunpo by running `source shunpo_init`.
-3. If you would like to have Shunpo initialize automatically, run the command below, which will append a line to your `.bashrc` to `source` the initialization file.
-```
-echo "source shunpo_init" >> ~/.bashrc
+2. Open a new terminal and run `source shunpo_init` in Bash or zsh.
+3. To load Shunpo automatically, add the following line to `~/.bashrc` for Bash, `${ZDOTDIR:-$HOME}/.zshrc` for zsh, or both files.
+
+```sh
+source shunpo_init
 ```
