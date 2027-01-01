@@ -1,5 +1,5 @@
 # Shunpo with Nix ❄️
-Shunpo provides a Nix flake at `nix/flake.nix`.
+Shunpo provides a Nix flake at `nix/flake.nix`. Fuzzy search works automatically when `fzf` is on your `PATH`.
 
 Testing without installing
 ---

@@ -8,7 +8,7 @@ SHUNPO_TTY_STATE=""
 
 # Menu defaults (can be overridden in config).
 SHUNPO_ASCII_HEADERS=0
-SHUNPO_FZF_PATH=""
+SHUNPO_FZF_PATH=auto
 
 # Load and validate user configuration.
 function shunpo_load_config() {
@@ -69,6 +69,18 @@ function shunpo_get_key_index() {
 # Load configuration on source.
 shunpo_load_config
 
+# Resolve the default for each command, without running fzf or saving its path.
+# An explicit empty path disables search, even after a reinstall.
+SHUNPO_FZF_MODE=custom
+if [[ $SHUNPO_FZF_PATH == auto ]]; then
+    SHUNPO_FZF_MODE=auto
+    source "${BASH_SOURCE[0]%/*}/configure_fzf.sh"
+    SHUNPO_FZF_PATH=$(shunpo_detect_fzf) || SHUNPO_FZF_PATH=''
+    unset -f shunpo_detect_fzf
+elif [[ -z $SHUNPO_FZF_PATH ]]; then
+    SHUNPO_FZF_MODE=disabled
+fi
+
 # Default Bookmarks Path.
 SHUNPO_BOOKMARKS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/shunpo"
 SHUNPO_BOOKMARKS_FILE="$SHUNPO_BOOKMARKS_DIR/.shunpo_bookmarks"
@@ -126,7 +138,11 @@ function shunpo_print_item() {
 }
 
 function shunpo_check_fzf() {
-    if [[ -z $SHUNPO_FZF_PATH ]]; then
+    if [[ $SHUNPO_FZF_MODE == auto && -z $SHUNPO_FZF_PATH ]]; then
+        printf 'Shunpo: fzf not found. Install fzf or run "shunpo fzf --path".\n' >&2
+        return 1
+    fi
+    if [[ $SHUNPO_FZF_MODE == disabled ]]; then
         printf 'Shunpo: fzf search is disabled. Run "shunpo fzf" to enable it.\n' >&2
         return 1
     fi
@@ -249,9 +265,9 @@ function shunpo_format_search_results() {
         }'
 }
 
-# Bash 3.2 only accepts whole seconds for read -t. On a terminal, give the
-# rest of an escape sequence a short window to arrive, then read without
-# blocking. The subshell keeps the restore trap local to this read.
+# Give arrow and Shift+Tab sequences time to arrive before reading without
+# blocking. Fractional read timeouts are unsupported on Bash 3.2 and can
+# split a sequence on newer Bash. Keep the restore trap local to this read.
 function shunpo_read_escape_sequence() (
     local state
     state=$(stty -g) || return 1
@@ -266,7 +282,16 @@ function shunpo_search_paths() {
     local redraw="$2" result=0
     printf '%s' "$redraw"
     shunpo_check_fzf || return 1
+    local restore_tty=''
+    if [[ -n ${SHUNPO_TTY_STATE:-} ]]; then
+        # An interrupted read can reset the terminal after the INT handler.
+        printf -v restore_tty 'stty %q 2>/dev/null' "$SHUNPO_TTY_STATE"
+        trap "$restore_tty" EXIT
+    fi
     shunpo_search_loop "$@" || result=$?
+    if [[ -n $restore_tty && -n ${SHUNPO_TTY_STATE:-} ]]; then
+        stty "$SHUNPO_TTY_STATE" && trap - EXIT
+    fi
     printf '%s' "$redraw"
     if ((result == 2)); then
         printf 'Shunpo: fzf search failed. Run "shunpo fzf --path" to configure it.\n' >&2
@@ -329,6 +354,11 @@ function shunpo_search_loop() {
         # character widths and the cursor lands before the optional hint.
         printf '\n%s%s\n%s%s' "$rows" "$restore_cursor" "$prompt" "$show_cursor"
 
+        # Keep editing keys queued while fzf runs. Set the mode after drawing
+        # each prompt so Bash handles pending interrupts before blocking.
+        if [[ -n $restore_tty ]]; then
+            stty -echo -icanon min 1 time 0 || return 1
+        fi
         shunpo_read_key || return 1
         printf '%s' "$hide_cursor"
         case "$input" in
@@ -339,10 +369,8 @@ function shunpo_search_loop() {
                 # Distinguish Escape from CSI and application-mode arrow keys.
                 if [[ ! -t 0 ]]; then
                     IFS= read -rsn2 sequence || return 0
-                elif ((BASH_VERSINFO[0] < 4)); then
-                    sequence=$(shunpo_read_escape_sequence) || return 0
                 else
-                    IFS= read -rsn2 -t 0.02 sequence || return 0
+                    sequence=$(shunpo_read_escape_sequence) || return 0
                 fi
                 case "$sequence" in
                     '[A' | OA) ((focus > 0)) && focus=$((focus - 1)) ;;
@@ -730,7 +758,7 @@ function shunpo_cleanup() {
     unset SHUNPO_SELECTION_KEYS
     unset SHUNPO_KEY_ERROR
     unset SHUNPO_ASCII_HEADERS
-    unset SHUNPO_FZF_PATH
+    unset SHUNPO_FZF_PATH SHUNPO_FZF_MODE
     IFS=$' \t\n' # Restore IFS to default.
     unset shunpo_selected_dir
     unset shunpo_selected_bookmark_index

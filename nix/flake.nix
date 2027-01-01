@@ -84,7 +84,7 @@ INIT_EOF
               shunpo >help.txt && grep -Fxq "[Commands]" help.txt &&
               grep -Fxq "[Navigation]" help.txt && grep -Fxq "[Setup]" help.txt &&
               grep -Fxq "[Configuration]" help.txt &&
-              printf "y\ny\n" | shunpo fzf && shunpo >help.txt && grep -Fq "enabled (" help.txt &&
+              grep -Fq "enabled ($(command -v fzf))" help.txt &&
               cd "$HOME/parent/first child" && sb && cd ../second && sb &&
               sj -f <<<parent && [[ "$PWD" == "$HOME/parent" ]] &&
               sd -f <<<scnd && [[ "$PWD" == "$HOME/parent/second" ]] &&
@@ -97,6 +97,8 @@ INIT_EOF
               sj s && [[ "$PWD" == "$HOME/parent" ]] &&
               sg <<</a && [[ "$PWD" == "$HOME/parent/first child" ]] &&
               sj s && sd <<</a && [[ "$PWD" == "$HOME/parent/first child" ]] &&
+              shunpo fzf <<<y && shunpo >help.txt && grep -Fq "enabled (" help.txt &&
+              ! grep -q "^SHUNPO_FZF_PATH=" "$HOME/.config/shunpo/config" &&
               sr a && sb && sc
             ' </dev/null >menu.log || {
               cat menu.log

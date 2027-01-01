@@ -11,12 +11,13 @@ setup() {
     export XDG_DATA_HOME="$HOME/data" XDG_CONFIG_HOME="$HOME/config dir"
     unset SHUNPO_DIR ZDOTDIR
     mkdir -p "$HOME"
-    printf '\nboth\nn\n' | ./install.sh >/dev/null
+    printf '\nboth\n' | ./install.sh >/dev/null
     source "$HOME/.bashrc"
     config="$XDG_CONFIG_HOME/shunpo/config"
 }
 
 @test "shunpo gives a compact plain-text reference in Bash and Zsh" {
+    printf 'SHUNPO_FZF_PATH=""\n' >>"$config"
     export LC_ALL=C.UTF-8
     for shell in /bin/bash zsh; do
         command -v "$shell" >/dev/null || continue
