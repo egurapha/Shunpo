@@ -55,9 +55,12 @@ enable_search() {
     printf '%s\n' "$HOME/first" "$HOME/second child" >"$bookmarks"
 }
 
-@test "fzf is opt-in and a detected executable is not run without confirmation" {
+@test "No or EOF at either installer prompt leaves fzf disabled" {
+    run ./install.sh <<<$'\nbash\nn'
+    assert_success
+    refute_output --partial 'Use and test this executable?'
+    printf '\nbash\n' | ./install.sh
     printf '\nbash\n\n' | ./install.sh
-    printf '\nbash\ny\n\n\n' | ./install.sh
     printf '\nbash\ny\nn\n\n' | ./install.sh
     printf '\nbash\ny\n' | ./install.sh
     refute [ -e "$HOME/calls" ]
@@ -192,13 +195,16 @@ EOF_INPUT
     assert grep -Fx 'SHUNPO_ASCII_HEADERS=1' "$config"
 }
 
-@test "all fzf prompts default to no, including when changing a saved path" {
-    run ./install.sh <<<$'\nboth\ny\n\n'
+@test "Enter enables and verifies detected fzf on installation but preserves existing settings" {
+    run ./install.sh <<<$'\nboth\n\n'
     assert_success
-    assert_output --partial 'Enable optional fzf search? [y/N]'
-    assert_output --partial 'Use and test this executable? [y/N]'
-    refute [ -e "$HOME/calls" ]
-    enable_search
+    assert_output --partial 'Enable optional fzf search? [Y/n]'
+    assert_output --partial "Found $HOME/bin/fzf. Use and test this executable? [Y/n]"
+    refute_output --partial 'fzf path (Enter to skip)'
+    assert grep -Fx "$HOME/bin/fzf --version" "$HOME/calls"
+    assert grep -Fx "$HOME/bin/fzf --filter=shunpo-probe" "$HOME/calls"
+    source "$config"
+    assert_equal "$SHUNPO_FZF_PATH" "$HOME/bin/fzf"
     cp "$config" "$HOME/before"
     cp "$HOME/calls" "$HOME/install-calls"
     run ./install.sh <<<$'\nboth\ny\n\n\n'
@@ -257,8 +263,9 @@ EOF_INPUT
 
 @test "without fzf, users can skip setup and run every command in Bash and Zsh" {
     without_fzf
-    run env PATH="$HOME/tools" ./install.sh <<<$'\nboth\ny\n'
+    run env PATH="$HOME/tools" ./install.sh <<<$'\nboth\n\n'
     assert_success
+    assert_output --partial 'fzf path (Enter to skip)'
     refute_output --partial 'not found'
     refute grep -q '^SHUNPO_FZF_PATH=' "$config"
     mkdir "$HOME/first/child"

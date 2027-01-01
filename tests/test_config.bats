@@ -17,7 +17,7 @@ setup() {
 teardown() {
     echo "Shutting Down Test."
     cd "$working_dir"
-    ./uninstall.sh
+    ./uninstall.sh <<<$'y\ny'
 }
 
 @test "Test Config File Created During Install." {
@@ -31,7 +31,7 @@ teardown() {
 
     # Run uninstall.
     cd "$working_dir"
-    ./uninstall.sh
+    ./uninstall.sh <<<$'y\ny'
 
     # Verify config is removed.
     refute [ -f "${XDG_CONFIG_HOME}/shunpo/config" ]

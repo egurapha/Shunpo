@@ -176,7 +176,7 @@ CONFIG
     XDG_DATA_HOME="$HOME/empty" shunpo >/dev/null
     refute [ -e "$HOME/empty" ]
     assert [ -x "$SHUNPO_DIR/scripts/help.sh" ]
-    ./uninstall.sh
+    ./uninstall.sh <<<$'y\ny'
     refute [ -e "$SHUNPO_DIR/scripts/help.sh" ]
     refute [ -e "$SHUNPO_DIR/scripts/VERSION" ]
 }

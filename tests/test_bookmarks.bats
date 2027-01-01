@@ -19,7 +19,7 @@ setup() {
 teardown() {
     echo "Shutting Down Test."
     cd "$working_dir"
-    ./uninstall.sh
+    ./uninstall.sh <<<$'y\ny'
 }
 
 @test "Bash installation copies the scripts and defines all eight commands." {

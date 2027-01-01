@@ -92,11 +92,7 @@ elif [[ $INSTALL_DIR != "$PREVIOUS_DIR" && -n $PREVIOUS_ZSHRC ]]; then
 fi
 printf '%s\n' "$INSTALL_DIR" "$PREVIOUS_ZSHRC" >"$DATA_DIR/.install_dir"
 
-if [[ -t 1 && ${TERM:-dumb} != dumb && -z ${NO_COLOR:-} ]]; then
-    source "$ROOT/src/colors.sh"
-else
-    SHUNPO_GREEN='' SHUNPO_ORANGE='' SHUNPO_RESET=''
-fi
+setup_colors "$ROOT/src/colors.sh"
 printf '\n%sShunpo installed successfully!%s\n\n' "$SHUNPO_GREEN" "$SHUNPO_RESET"
 printf 'Open a new terminal or run the command below for your shell.\n'
 if [[ $shells == bash || $shells == both ]]; then

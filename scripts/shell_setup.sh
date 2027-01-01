@@ -20,6 +20,14 @@ elif [[ -f $BASHRC ]]; then
     fi
 fi
 
+setup_colors() {
+    if [[ -t 1 && ${TERM:-dumb} != dumb && -z ${NO_COLOR:-} && -r $1 ]]; then
+        source "$1"
+    else
+        SHUNPO_GREEN='' SHUNPO_ORANGE='' SHUNPO_RESET=''
+    fi
+}
+
 update_startup() {
     local rc="$1" action="$2" line tmp matched=false
     if [[ $action == install ]]; then
@@ -60,7 +68,34 @@ has_setup_commands() {
     return 1
 }
 
-# Both the repository script and the installed command remove the same files.
+cancel_uninstall() {
+    printf 'Uninstall cancelled.\n' >&2
+    exit 1
+}
+
+# Use the same prompts in the checkout and the installed command.
+confirm_uninstall() {
+    local keep_data=yes record="$DATA_DIR/.install_dir" before='' after=''
+    [[ ! -s $record ]] || before=$(<"$record")
+    source "$1/prompt.sh"
+    ask_yes_no "Uninstall Shunpo from $PREVIOUS_DIR?" || cancel_uninstall
+    if ask_yes_no 'Delete your bookmarks and configuration?'; then
+        keep_data=no
+    else
+        # A closed input stream cancels the entire uninstall.
+        [[ $? == 1 ]] || cancel_uninstall
+    fi
+    # Another shell may have moved or removed Shunpo while we waited for input.
+    # Older installs have no record, so also check the files we identified.
+    [[ ! -s $record ]] || after=$(<"$record")
+    if [[ $before != "$after" || ! -f $PREVIOUS_DIR/shunpo_cmd || ! -f $PREVIOUS_DIR/scripts/functions.sh ]]; then
+        printf 'Shunpo: installation changed during confirmation. Nothing removed.\n' >&2
+        return 1
+    fi
+    setup_colors "$1/colors.sh"
+    remove_shunpo "$keep_data"
+}
+
 remove_shunpo() {
     local keep_data="$1" script
     update_startup "$BASHRC" uninstall
@@ -85,13 +120,14 @@ remove_shunpo() {
     done
     # Leave directories containing other files alone.
     rmdir "$PREVIOUS_DIR/scripts" "$PREVIOUS_DIR" "$DATA_DIR" "$CONFIG_DIR" 2>/dev/null || :
-    printf 'Uninstalled Shunpo.\n'
-    if [[ $keep_data == yes ]]; then
+    printf '\n%sShunpo uninstalled successfully!%s\n\n' "$SHUNPO_GREEN" "$SHUNPO_RESET"
+    if [[ $keep_data == yes && (-f $DATA_DIR/.shunpo_bookmarks || -f $CONFIG_DIR/config) ]]; then
+        printf 'Files kept\n'
         if [[ -f $DATA_DIR/.shunpo_bookmarks ]]; then
-            printf 'Bookmarks     %s\n' "$DATA_DIR/.shunpo_bookmarks"
+            printf '  Bookmarks      %s\n' "$DATA_DIR/.shunpo_bookmarks"
         fi
         if [[ -f $CONFIG_DIR/config ]]; then
-            printf 'Configuration %s\n' "$CONFIG_DIR/config"
+            printf '  Configuration  %s\n' "$CONFIG_DIR/config"
         fi
     fi
 }

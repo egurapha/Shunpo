@@ -37,14 +37,16 @@ configure_fzf() {
         disable=yes
     else
         if [[ $1 == --install ]]; then
-            ask_yes_no 'Enable optional fzf search?' || return 0
+            ask_yes_no 'Enable optional fzf search?' --default-yes || return 0
         elif [[ -z $current ]]; then
             ask_yes_no 'Enable fzf search?' || return 0
         fi
         if [[ $1 != --path ]] && detected=$(type -P fzf); then
             if [[ $1 == --install ]]; then
-                if ask_yes_no "Found $detected. Use and test this executable?" --decline-on-invalid; then
+                if ask_yes_no "Found $detected. Use and test this executable?" --default-yes --decline-on-invalid; then
                     binary="$detected"
+                elif [[ $? == 2 ]]; then
+                    return 0
                 fi
             else
                 printf 'Use %s? [y/N] ' "$detected" >&2

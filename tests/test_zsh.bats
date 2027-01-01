@@ -64,7 +64,7 @@ setup() {
     assert_output --partial $'\033[38;5;208m0\033[0m] '
     assert_output --partial $'Changed to:\033[0m '"$HOME/parent/first child"
     refute_output --partial -- '-e '
-    ./uninstall.sh
+    ./uninstall.sh <<<$'y\ny'
     assert_equal "$(cat "$HOME/.bashrc")" 'export USER_SETTING=kept'
     assert_equal "$(cat "$ZDOTDIR/.zshrc")" 'setopt extendedglob'
 }
@@ -77,7 +77,7 @@ setup() {
     assert_equal "$(cat "$HOME/.bashrc")" 'return 9'
     run zsh -fc 'source "$HOME/my shunpo/shunpo_cmd" && cd "$HOME/parent" && sj s && [[ $PWD == "$HOME" ]]'
     assert_success
-    ./uninstall.sh
+    ./uninstall.sh <<<$'y\ny'
     refute [ -e "$HOME/my shunpo" ]
     assert_equal "$(cat "$ZDOTDIR/.zshrc")" 'exit 7'
 }
@@ -86,7 +86,7 @@ setup() {
     printf '\nbash\n' | ./install.sh
     assert [ -f "$HOME/.bashrc" ]
     refute [ -e "$ZDOTDIR/.zshrc" ]
-    ./uninstall.sh
+    ./uninstall.sh <<<$'y\ny'
     refute [ -e "$ZDOTDIR/.zshrc" ]
 }
 
@@ -102,7 +102,7 @@ setup() {
             assert_success
         done
     done
-    ./uninstall.sh
+    ./uninstall.sh <<<$'y\ny'
     refute [ -s "$HOME/.bashrc" ]
     refute [ -s "$ZDOTDIR/.zshrc" ]
 }
@@ -176,7 +176,7 @@ setup() {
     assert_equal "$(grep -c shunpo_cmd "$ZDOTDIR/.zshrc")" 1
     run zsh -fc 'source "$ZDOTDIR/.zshrc" && cd "$HOME/parent" && sj s && [[ $PWD == "$HOME" ]]'
     assert_success
-    env -u ZDOTDIR ./uninstall.sh
+    env -u ZDOTDIR ./uninstall.sh <<<$'y\ny'
     assert [ -L "$ZDOTDIR/.zshrc" ]
     assert_equal "$(cat "$HOME/settings")" 'setopt extendedglob'
     refute [ -s "$HOME/.bashrc" ]
