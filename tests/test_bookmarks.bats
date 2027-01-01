@@ -220,3 +220,19 @@ teardown() {
         assert cmp expected "$file"
     done
 }
+
+@test "navigation preserves Bash variables, interrupt traps and strict shell settings" {
+    printf '%s\n' "$HOME" >"$SHUNPO_DIR/.shunpo_bookmarks"
+    for shell in /bin/bash bash; do
+        run "$shell" -uc '
+            source "$SHUNPO_DIR/shunpo_cmd"
+            i=777
+            IFS=:
+            trap "echo caller" INT
+            original=$(trap -p INT)
+            sg && [[ $PWD == "$HOME" ]] || exit 1
+            sj s && [[ $i == 777 && $IFS == : && $(trap -p INT) == "$original" ]]
+        ' <<<$'\033[1;1Ra'
+        assert_success
+    done
+}

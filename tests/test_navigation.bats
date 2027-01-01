@@ -49,3 +49,23 @@ teardown() {
     assert_equal "$PWD" "$BATS_TEST_TMPDIR/first child"
     assert grep -q "No Child Directories" "$BATS_TEST_TMPDIR/menu"
 }
+
+@test "sd handles logical paths through symlinks and skips multiline names" {
+    local cursor=$'\033[1;1R'
+    mkdir -p tree/child "tree/"$'aaa\nsecond'
+    ln -s tree link
+    cd link
+    sd <<<"${cursor}a${cursor}b${cursor}a${cursor}"
+    assert_equal "$PWD" "$SHUNPO_TEST_DIR/link/child"
+}
+
+@test "sd accepts rapid page changes and selects the right row on the last page" {
+    local cursor=$'\033[1;1R' i
+    mkdir pages
+    cd pages
+    for ((i = 0; i < 130; i++)); do
+        mkdir "$(printf 'dir %03d' "$i")"
+    done
+    sd <<<"${cursor}npnnnnnnnnnnnn;${cursor}"
+    assert_equal "$PWD" "$SHUNPO_TEST_DIR/pages/dir 129"
+}

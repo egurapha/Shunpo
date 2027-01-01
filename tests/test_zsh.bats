@@ -144,7 +144,7 @@ setup() {
         mkdir "$HOME/dir $i"
         printf '%s\n' "$HOME/dir $i" >>"$bookmarks"
     done
-    run zsh -fc 'source "$HOME/.zshrc" && sg && [[ $PWD == "$HOME/dir 10" ]]' <<<"${cursor}n${cursor}p${cursor}n${cursor}a"
+    run zsh -fc 'source "$HOME/.zshrc" && sg && [[ $PWD == "$HOME/dir 10" ]]' <<<"${cursor}npna"
     assert_success
     assert_output --partial '[2 / 2]'
 }
