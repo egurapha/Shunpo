@@ -74,6 +74,17 @@ teardown() {
     run sg "b" && assert_failure
 }
 
+@test "sg loads the bookmark menu in system Bash with POSIX mode enabled." {
+    printf '%s\n' "$HOME" >"$SHUNPO_DIR/.shunpo_bookmarks"
+
+    # Supply the terminal cursor position, then select bookmark 0.
+    run /bin/bash --posix -O xpg_echo -c 'source "$SHUNPO_DIR/shunpo_cmd" && sg && [[ $PWD == "$HOME" ]]' <<<$'\033[1;1R0'
+    assert_success
+    refute_output --partial -- '-e '
+    assert_output --partial $'\033[36mShunpo <Go To Bookmark>\033[0m'
+    assert_output --partial $'0\033[0m] '"$HOME"
+}
+
 @test "Test Remove Bookmark." {
     # Set up directory structure.
     make_directories 1

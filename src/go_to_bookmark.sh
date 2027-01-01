@@ -28,7 +28,7 @@ if [ $? -eq 2 ]; then
     if declare -f shunpo_cleanup >/dev/null; then
         shunpo_cleanup
     fi
-    echo -e "${SHUNPO_BOLD}${SHUNPO_ORANGE}Bookmark is Empty.${SHUNPO_RESET}"
+    printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Bookmark is Empty.${SHUNPO_RESET}"
     return 1
 fi
 
@@ -40,13 +40,13 @@ if [[ -z $shunpo_selected_dir ]]; then
 
 elif [[ -d $shunpo_selected_dir ]]; then
     if cd "$shunpo_selected_dir"; then
-        echo -e "${SHUNPO_GREEN}${SHUNPO_BOLD}Changed to:${SHUNPO_RESET} $shunpo_selected_dir"
+        printf '%s\n' "${SHUNPO_GREEN}${SHUNPO_BOLD}Changed to:${SHUNPO_RESET} $shunpo_selected_dir"
     else
-        echo -e "${SHUNPO_RED}${SHUNPO_BOLD}Directory does not exist:${SHUNPO_RESET} $shunpo_selected_dir"
+        printf '%s\n' "${SHUNPO_RED}${SHUNPO_BOLD}Directory does not exist:${SHUNPO_RESET} $shunpo_selected_dir"
     fi
 
 else
-    echo -e "${SHUNPO_RED}${SHUNPO_BOLD}Directory does not exist:${SHUNPO_RESET} $shunpo_selected_dir"
+    printf '%s\n' "${SHUNPO_RED}${SHUNPO_BOLD}Directory does not exist:${SHUNPO_RESET} $shunpo_selected_dir"
 fi
 
 shunpo_cleanup

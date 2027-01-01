@@ -39,3 +39,13 @@ teardown() {
     sg 2 >/dev/null
     assert_equal $(pwd) "${SHUNPO_TEST_DIR}/1/2"
 }
+
+@test "sd lists sorted child directories and recognizes an empty directory." {
+    cd "$BATS_TEST_TMPDIR"
+    mkdir "second" "first child"
+
+    # Select the first child and press Enter, answering both cursor queries.
+    sd <<<$'\033[1;1R0\033[1;1R' >"$BATS_TEST_TMPDIR/menu"
+    assert_equal "$PWD" "$BATS_TEST_TMPDIR/first child"
+    assert grep -q "No Child Directories" "$BATS_TEST_TMPDIR/menu"
+}
