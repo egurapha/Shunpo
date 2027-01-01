@@ -17,14 +17,14 @@ function shunpo_load_config() {
 
         # Validate: exactly 10 characters
         if [ ${#user_keys} -ne 10 ]; then
-            echo -e "${SHUNPO_BOLD}${SHUNPO_ORANGE}Warning: SHUNPO_SELECTION_KEYS must be exactly 10 characters. Using defaults.${SHUNPO_RESET}"
+            printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Warning: SHUNPO_SELECTION_KEYS must be exactly 10 characters. Using defaults.${SHUNPO_RESET}"
             SHUNPO_SELECTION_KEYS="0123456789"
             return
         fi
 
         # Validate: no reserved keys (n, p, b)
         if [[ $user_keys == *n* ]] || [[ $user_keys == *p* ]] || [[ $user_keys == *b* ]]; then
-            echo -e "${SHUNPO_BOLD}${SHUNPO_ORANGE}Warning: SHUNPO_SELECTION_KEYS cannot contain 'n', 'p', or 'b'. Using defaults.${SHUNPO_RESET}"
+            printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Warning: SHUNPO_SELECTION_KEYS cannot contain 'n', 'p', or 'b'. Using defaults.${SHUNPO_RESET}"
             SHUNPO_SELECTION_KEYS="0123456789"
             return
         fi
@@ -34,7 +34,7 @@ function shunpo_load_config() {
         for ((i = 0; i < ${#user_keys}; i++)); do
             local char="${user_keys:i:1}"
             if [[ $seen == *"$char"* ]]; then
-                echo -e "${SHUNPO_BOLD}${SHUNPO_ORANGE}Warning: SHUNPO_SELECTION_KEYS cannot contain duplicates. Using defaults.${SHUNPO_RESET}"
+                printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Warning: SHUNPO_SELECTION_KEYS cannot contain duplicates. Using defaults.${SHUNPO_RESET}"
                 SHUNPO_SELECTION_KEYS="0123456789"
                 return
             fi
@@ -89,14 +89,14 @@ function shunpo_interact_bookmarks() {
     # Check that bookmarks file is not empty.
     total_bookmarks=${#bookmarks[@]}
     if [ "$total_bookmarks" -eq 0 ]; then
-        echo -e "${SHUNPO_BOLD}${SHUNPO_ORANGE}No Bookmarks Found.${SHUNPO_RESET}"
+        printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}No Bookmarks Found.${SHUNPO_RESET}"
         return 0
     fi
 
     # If a selection is specified, select it.
     if [ -n "$2" ]; then
         if ! [[ $2 =~ ^[0-9]+$ ]]; then
-            echo -e "${SHUNPO_BOLD}${SHUNPO_ORANGE}Invalid Bookmark Selection.${SHUNPO_RESET}"
+            printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Invalid Bookmark Selection.${SHUNPO_RESET}"
             return 1
         else
             if [[ $2 -lt $total_bookmarks ]]; then
@@ -136,15 +136,15 @@ function shunpo_interact_bookmarks() {
         shunpo_add_space $padding_lines
 
         tput sc
-        echo -e "${SHUNPO_BOLD}${SHUNPO_CYAN}Shunpo <$1>${SHUNPO_RESET}"
+        printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_CYAN}Shunpo <$1>${SHUNPO_RESET}"
 
         # Display bookmarks for the current page.
         for ((i = start_index; i < end_index; i++)); do
-            echo -e "[${SHUNPO_BOLD}${SHUNPO_ORANGE}${SHUNPO_SELECTION_KEYS:$((i - start_index)):1}${SHUNPO_RESET}] ${bookmarks[i]}"
+            printf '%s\n' "[${SHUNPO_BOLD}${SHUNPO_ORANGE}${SHUNPO_SELECTION_KEYS:$((i - start_index)):1}${SHUNPO_RESET}] ${bookmarks[i]}"
         done
 
         if [ $last_page -gt 1 ]; then
-            echo -e "${SHUNPO_CYAN}[$((current_page + 1)) / $((last_page))]${SHUNPO_RESET}"
+            printf '%s\n' "${SHUNPO_CYAN}[$((current_page + 1)) / $((last_page))]${SHUNPO_RESET}"
         fi
 
         # Read input to select bookmarks and cycle through pages.
@@ -207,7 +207,7 @@ function shunpo_jump_to_parent_dir() {
 
     # Check if we are at the root.
     if [[ ${#parent_dirs[@]} -eq 1 && ${parent_dirs[0]} == "/" ]]; then
-        echo -e "${SHUNPO_BOLD}${SHUNPO_ORANGE}No Parent Directories.${SHUNPO_RESET}"
+        printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}No Parent Directories.${SHUNPO_RESET}"
         return 1
     fi
 
@@ -216,13 +216,13 @@ function shunpo_jump_to_parent_dir() {
     # If a selection is specified, select it.
     if [ -n "$1" ]; then
         if ! [[ $1 =~ ^[0-9]+$ ]]; then
-            echo -e "${SHUNPO_BOLD}${SHUNPO_ORANGE}Invalid Parent Selection.${SHUNPO_RESET}"
+            printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Invalid Parent Selection.${SHUNPO_RESET}"
             return 1
         else
             if [[ $1 -lt $total_parents ]]; then
                 cd "${parent_dirs[$1]}" || return 1
                 tput cnorm
-                echo -e "${SHUNPO_GREEN}${SHUNPO_BOLD}Changed to:${SHUNPO_RESET} ${parent_dirs[$1]}"
+                printf '%s\n' "${SHUNPO_GREEN}${SHUNPO_BOLD}Changed to:${SHUNPO_RESET} ${parent_dirs[$1]}"
                 return 0
             else
                 tput cnorm
@@ -256,19 +256,19 @@ function shunpo_jump_to_parent_dir() {
         shunpo_add_space $padding_lines
 
         tput sc
-        echo -e "${SHUNPO_BOLD}${SHUNPO_CYAN}Shunpo <Jump to Parent>${SHUNPO_RESET}"
+        printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_CYAN}Shunpo <Jump to Parent>${SHUNPO_RESET}"
 
         # Display the current page of parent directories.
         for ((i = start_index; i < end_index; i++)); do
             if [[ $i -eq $((end_index - 1)) && $current_page -eq $((last_page - 1)) ]]; then
-                echo -e "[${SHUNPO_BOLD}${SHUNPO_ORANGE}${SHUNPO_SELECTION_KEYS:$((i - start_index)):1}${SHUNPO_RESET}] $(basename "${parent_dirs[i]}")"
+                printf '%s\n' "[${SHUNPO_BOLD}${SHUNPO_ORANGE}${SHUNPO_SELECTION_KEYS:$((i - start_index)):1}${SHUNPO_RESET}] $(basename "${parent_dirs[i]}")"
             else
-                echo -e "[${SHUNPO_BOLD}${SHUNPO_ORANGE}${SHUNPO_SELECTION_KEYS:$((i - start_index)):1}${SHUNPO_RESET}] /$(basename "${parent_dirs[i]}")"
+                printf '%s\n' "[${SHUNPO_BOLD}${SHUNPO_ORANGE}${SHUNPO_SELECTION_KEYS:$((i - start_index)):1}${SHUNPO_RESET}] /$(basename "${parent_dirs[i]}")"
             fi
         done
 
         if [ $last_page -gt 1 ]; then
-            echo -e "${SHUNPO_CYAN}[$((current_page + 1)) / $last_page]${SHUNPO_RESET}"
+            printf '%s\n' "${SHUNPO_CYAN}[$((current_page + 1)) / $last_page]${SHUNPO_RESET}"
         fi
 
         # Read and process user input.
@@ -291,7 +291,7 @@ function shunpo_jump_to_parent_dir() {
                 shunpo_clear_output
                 tput cnorm
                 cd "${parent_dirs[$selected_index]}" || return 1
-                echo -e "${SHUNPO_GREEN}${SHUNPO_BOLD}Changed to:${SHUNPO_RESET} ${parent_dirs[$selected_index]}"
+                printf '%s\n' "${SHUNPO_GREEN}${SHUNPO_BOLD}Changed to:${SHUNPO_RESET} ${parent_dirs[$selected_index]}"
                 return 0
             fi
             shunpo_clear_output
@@ -345,17 +345,18 @@ function shunpo_jump_to_child_dir() {
             local IFS='|'
             read -r -a child_dirs <<<"${cache_values[$cache_index]}"
         else
-            # Collect directories if not cached.
+            # Bash 3.2 in POSIX mode cannot parse process substitution.
             child_dirs=()
             while IFS= read -r dir; do
+                [[ -n $dir ]] || continue # An empty here-string still supplies a newline.
                 child_dirs+=("$dir")
-            done < <(find "$selected_path" -maxdepth 1 -mindepth 1 -type d | sort)
+            done <<<"$(find "$selected_path" -maxdepth 1 -mindepth 1 -type d | sort)"
 
             # Add to cache.
             cache_keys+=("$selected_path")
             cache_values+=("$(
                 IFS='|'
-                echo "${child_dirs[*]}"
+                printf '%s\n' "${child_dirs[*]}"
             )")
         fi
         total_child_dirs=${#child_dirs[@]}
@@ -384,32 +385,32 @@ function shunpo_jump_to_child_dir() {
         shunpo_add_space $padding_lines
 
         tput sc
-        echo -e "${SHUNPO_BOLD}${SHUNPO_CYAN}Shunpo <Jump to Child>${SHUNPO_RESET}"
+        printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_CYAN}Shunpo <Jump to Child>${SHUNPO_RESET}"
 
         # Print selected path and options.
         if [[ $is_start_dir -eq 1 ]]; then
-            echo -e "Selected Path: ${SHUNPO_CYAN}$selected_path${SHUNPO_RESET} ${SHUNPO_ORANGE}(Initial)${SHUNPO_RESET}"
+            printf '%s\n' "Selected Path: ${SHUNPO_CYAN}$selected_path${SHUNPO_RESET} ${SHUNPO_ORANGE}(Initial)${SHUNPO_RESET}"
         else
-            echo -e "Selected Path: ${SHUNPO_CYAN}$selected_path${SHUNPO_RESET}"
+            printf '%s\n' "Selected Path: ${SHUNPO_CYAN}$selected_path${SHUNPO_RESET}"
         fi
 
         if [[ $total_child_dirs -eq 0 ]]; then
             if [[ $is_start_dir -eq 1 ]]; then
                 shunpo_clear_output
-                echo -e "${SHUNPO_BOLD}${SHUNPO_ORANGE}No Child Directories.${SHUNPO_RESET}"
+                printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}No Child Directories.${SHUNPO_RESET}"
                 tput cnorm
                 return 1
             else
-                echo -e "${SHUNPO_BOLD}${SHUNPO_ORANGE}No Child Directories.${SHUNPO_RESET}"
+                printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}No Child Directories.${SHUNPO_RESET}"
             fi
         else
             # Print child directories.
             for ((i = start_index; i < end_index; i++)); do
-                echo -e "[${SHUNPO_BOLD}${SHUNPO_ORANGE}${SHUNPO_SELECTION_KEYS:$((i - start_index)):1}${SHUNPO_RESET}] ${child_dirs[i]#"$selected_path"}"
+                printf '%s\n' "[${SHUNPO_BOLD}${SHUNPO_ORANGE}${SHUNPO_SELECTION_KEYS:$((i - start_index)):1}${SHUNPO_RESET}] ${child_dirs[i]#"$selected_path"}"
             done
 
             if [ $last_page -gt 1 ]; then
-                echo -e "${SHUNPO_CYAN}[$((current_page + 1)) / $last_page]${SHUNPO_RESET}"
+                printf '%s\n' "${SHUNPO_CYAN}[$((current_page + 1)) / $last_page]${SHUNPO_RESET}"
             fi
         fi
 
@@ -447,7 +448,7 @@ function shunpo_jump_to_child_dir() {
             shunpo_clear_output
             if [[ $is_start_dir -ne 1 ]]; then
                 cd "$selected_path" || return 1
-                echo -e "${SHUNPO_GREEN}${SHUNPO_BOLD}Changed to:${SHUNPO_RESET} $selected_path"
+                printf '%s\n' "${SHUNPO_GREEN}${SHUNPO_BOLD}Changed to:${SHUNPO_RESET} $selected_path"
             fi
             break
 
@@ -498,7 +499,7 @@ function shunpo_clear_output() {
 function shunpo_assert_bookmarks_exist() {
     # Ensure the bookmarks file exists and is not empty.
     if [ ! -f "$SHUNPO_BOOKMARKS_FILE" ] || [ ! -s "$SHUNPO_BOOKMARKS_FILE" ]; then
-        echo -e "${SHUNPO_ORANGE}${SHUNPO_BOLD}No Bookmarks Found.${SHUNPO_RESET}"
+        printf '%s\n' "${SHUNPO_ORANGE}${SHUNPO_BOLD}No Bookmarks Found.${SHUNPO_RESET}"
         shunpo_cleanup
         return 1
     fi

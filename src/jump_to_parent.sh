@@ -29,7 +29,7 @@ elif [ $shunpo_exit_code -eq 2 ]; then
     if declare -f shunpo_cleanup >/dev/null; then
         shunpo_cleanup
     fi
-    echo -e "${SHUNPO_BOLD}${SHUNPO_ORANGE}Invalid Parent Selection.${SHUNPO_RESET}"
+    printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Invalid Parent Selection.${SHUNPO_RESET}"
     return 1
 fi
 

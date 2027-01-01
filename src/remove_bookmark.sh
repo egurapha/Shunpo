@@ -25,7 +25,7 @@ if [ $? -eq 2 ]; then
     if declare -f shunpo_cleanup >/dev/null; then
         shunpo_cleanup
     fi
-    echo -e "${SHUNPO_BOLD}${SHUNPO_ORANGE}Bookmark is Empty.${SHUNPO_RESET}"
+    printf '%s\n' "${SHUNPO_BOLD}${SHUNPO_ORANGE}Bookmark is Empty.${SHUNPO_RESET}"
     exit 1
 fi
 
@@ -43,7 +43,7 @@ elif [[ $shunpo_selected_bookmark_index -ge 0 ]] && [[ $shunpo_selected_bookmark
     awk -v dir="$shunpo_selected_dir" '$0 != dir' "$SHUNPO_BOOKMARKS_FILE" >"${SHUNPO_BOOKMARKS_FILE}.tmp" && mv "${SHUNPO_BOOKMARKS_FILE}.tmp" "$SHUNPO_BOOKMARKS_FILE"
 
     # Display the removed bookmark message.
-    echo -e "${SHUNPO_RED}${SHUNPO_BOLD}Removed bookmark:${SHUNPO_RESET} $shunpo_selected_dir"
+    printf '%s\n' "${SHUNPO_RED}${SHUNPO_BOLD}Removed bookmark:${SHUNPO_RESET} $shunpo_selected_dir"
 
     # Delete the bookmarks file if it is empty.
     if [ ! -s "$SHUNPO_BOOKMARKS_FILE" ]; then
