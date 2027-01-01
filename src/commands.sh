@@ -18,9 +18,9 @@ else
 fi
 
 sj() { _shunpo_navigate jump_to_parent.sh "$@"; }
-sd() { _shunpo_navigate jump_to_child.sh; }
+sd() { _shunpo_navigate jump_to_child.sh "$@"; }
 sg() { _shunpo_navigate go_to_bookmark.sh "$@"; }
-sb() { "$SHUNPO_DIR/scripts/add_bookmark.sh"; }
+sb() { "$SHUNPO_DIR/scripts/add_bookmark.sh" "$@"; }
 sr() { "$SHUNPO_DIR/scripts/remove_bookmark.sh" "$@"; }
-sl() { "$SHUNPO_DIR/scripts/list_bookmarks.sh"; }
-sc() { "$SHUNPO_DIR/scripts/clear_bookmarks.sh"; }
+sl() { "$SHUNPO_DIR/scripts/list_bookmarks.sh" "$@"; }
+sc() { "$SHUNPO_DIR/scripts/clear_bookmarks.sh" "$@"; }

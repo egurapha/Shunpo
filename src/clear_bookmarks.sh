@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 
+if (($# > 0)); then
+    printf 'Usage  sc\n' >&2
+    exit 2
+fi
+
 # Colors and formatting.
 SHUNPO_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SHUNPO_SCRIPT_DIR"/colors.sh
@@ -11,6 +16,6 @@ if [ ! -f "$SHUNPO_BOOKMARKS_FILE" ] || [ ! -s "$SHUNPO_BOOKMARKS_FILE" ]; then
     exit 1
 
 else
-    rm "$SHUNPO_BOOKMARKS_FILE"
+    rm "$SHUNPO_BOOKMARKS_FILE" || exit 1
     printf '%s\n' "${SHUNPO_RED}${SHUNPO_BOLD}Cleared Bookmarks.${SHUNPO_RESET}"
 fi

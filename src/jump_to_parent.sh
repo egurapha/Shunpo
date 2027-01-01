@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 
+if (($# > 1)); then
+    printf 'Usage  sj [key]\n' >&2
+    return 2
+fi
+
 # This script should be sourced and not executed.
 
 SHUNPO_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,7 +21,7 @@ function shunpo_handle_kill() {
 
 trap 'shunpo_handle_kill; return 1' SIGINT
 
-shunpo_jump_to_parent_dir "$1"
+shunpo_jump_to_parent_dir "${1:-}"
 shunpo_exit_code=$?
 
 # Handle case where bookmark is not set.

@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 
+if (($# > 1)); then
+    printf 'Usage  sg [key]\n' >&2
+    return 2
+fi
+
 # This script should be sourced and not executed.
 
 # Colors and formatting.
@@ -21,7 +26,7 @@ if ! shunpo_assert_bookmarks_exist; then
     return 1
 fi
 
-shunpo_interact_bookmarks "Go" "$1"
+shunpo_interact_bookmarks "Go" "${1:-}"
 
 # Handle case where bookmark is not set.
 if [ $? -eq 2 ]; then

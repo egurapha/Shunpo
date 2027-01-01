@@ -165,3 +165,58 @@ teardown() {
     run sc && assert_success
     refute [ -f ${SHUNPO_DIR}/.shunpo_bookmarks ]
 }
+
+@test "bookmarks use literal paths and reject embedded line breaks" {
+    local file="$SHUNPO_DIR/.shunpo_bookmarks" dir
+    for dir in "a[1]" "a[1]" aXb a.b 'a\b' 'a|b'; do
+        mkdir -p "$dir"
+        (cd "$dir" && sb)
+    done
+    printf '%s\n' "$PWD/a[1]" "$PWD/aXb" "$PWD/a.b" "$PWD/a\b" "$PWD/a|b" >expected
+    assert cmp expected "$file"
+    mkdir $'new\nline'
+    cd $'new\nline'
+    run sb
+    assert_failure
+    assert cmp ../expected "$file"
+    sr f
+    refute grep -Fx "$SHUNPO_TEST_DIR/a\b" "$file"
+    assert_equal "$(get_num_bookmarks)" 4
+}
+
+@test "a final bookmark without a newline can be visited, appended to and removed" {
+    local file="$SHUNPO_DIR/.shunpo_bookmarks"
+    printf '%s\n%s' "$HOME" "$PWD" >"$file"
+    cd "$HOME"
+    sg s
+    assert_equal "$PWD" "$SHUNPO_TEST_DIR"
+    mkdir third
+    cd third
+    sb
+    assert_equal "$(get_num_bookmarks)" 3
+    printf '%s\n%s' "$HOME" "$PWD" >"$file"
+    sr s
+    assert_equal "$(cat "$file")" "$HOME"
+}
+
+@test "unexpected arguments cannot clear, remove, add or navigate in either shell" {
+    local file="$SHUNPO_DIR/.shunpo_bookmarks" shell
+    printf '%s\n' "$HOME" >"$file"
+    cp "$file" expected
+    for shell in /bin/bash zsh; do
+        command -v "$shell" >/dev/null || continue
+        run "$shell" -c '
+            source "$SHUNPO_DIR/shunpo_cmd" || exit 1
+            original=$PWD
+            for cmd in sg sr sj; do
+                "$cmd" a extra && exit 1
+            done
+            for cmd in sc sb sl sd; do
+                "$cmd" --help && exit 1
+            done
+            [[ $PWD == "$original" ]]
+        ' </dev/null
+        assert_success
+        assert cmp expected "$file"
+    done
+}

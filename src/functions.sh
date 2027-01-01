@@ -64,10 +64,6 @@ shunpo_load_config
 
 # Default Bookmarks Path.
 SHUNPO_BOOKMARKS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/shunpo/"
-if [ ! -d "$SHUNPO_BOOKMARKS_DIR" ]; then
-    mkdir -p "$SHUNPO_BOOKMARKS_DIR"
-fi
-
 SHUNPO_BOOKMARKS_FILE="$SHUNPO_BOOKMARKS_DIR/.shunpo_bookmarks"
 
 function shunpo_print_header() {
@@ -119,7 +115,7 @@ function shunpo_interact_bookmarks() {
     tput civis
 
     # Read bookmarks into an array.
-    while IFS= read -r bookmark; do
+    while IFS= read -r bookmark || [[ -n $bookmark ]]; do
         bookmarks+=("$bookmark")
     done <"$SHUNPO_BOOKMARKS_FILE"
 
