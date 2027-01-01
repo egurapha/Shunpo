@@ -18,14 +18,14 @@ If you frequently need to use commands like `cd`, `pushd`, or `popd`, Shunpo is 
 
 Requirements
 ----
-- Bash 3.2+ or Zsh (requires Bash)
+- Bash, Zsh, or both. All setups require Bash 3.2+.
 - [fzf](https://github.com/junegunn/fzf) (optional)
 
 Installation
 ----
 Run `./install.sh`.
 
-[Nix installation](nix/NixREADME.md)
+For Nix installation, click [here](nix/NixREADME.md).
 
 Tutorial
 ----
@@ -34,31 +34,29 @@ Click [here](https://www.youtube.com/watch?v=TN66A3MPo50) for a video tutorial.
 
 Commands
 ----
-Run `shunpo` to see your commands, selection keys, fzf status, and config path.
+Run `shunpo` for a quick reference.
 
 | Command | Action |
 | --- | --- |
 | `sb` | Bookmark the current directory |
 | `sl` | List bookmarks |
-| `sg [key]` | Go to a bookmark |
-| `sr [key]` | Remove a bookmark |
+| `sg [key \| -f]` | Go to a bookmark |
+| `sr [key \| -f]` | Remove a bookmark |
 | `sc` | Clear all bookmarks |
-| `sj [key]` | Jump to an ancestor |
-| `sd` | Browse child directories |
+| `sj [key \| -f]` | Jump to an ancestor |
+| `sd [-f]` | Browse child directories |
 
-### Selection
+### Navigation
 
-Press the key beside an entry. The default keys are `asdfghjkl;`. Use `n` and `p` to change pages. In `sd`, press `b` to go back and **Enter** to open the selected directory.
+Press the key beside an entry. Use `n` and `p` to change pages. In `sd`, press `b` to go back and **Enter** to open the selected directory.
 
 ### Optional fuzzy search
 
-Run `shunpo fzf` to enable or disable search. Press `/` to start a search.
+Run `shunpo fzf` to enable or disable search. Press `/` in `sg`, `sr`, `sj`, or `sd` to search, or add `-f` to start in search mode.
 
 Customization
 ----
-Edit `~/.config/shunpo/config` to change your keys. For example, to use numbers, set `SHUNPO_SELECTION_KEYS="0123456789"`.
-
-Choose 10 unique characters excluding `n`, `p`, and `b`. Invalid settings fall back to `asdfghjkl;`.
+To customize your keys, set `SHUNPO_SELECTION_KEYS` in `~/.config/shunpo/config` to 10 unique characters excluding `n`, `p`, and `b`. The default is `asdfghjkl;`.
 
 Uninstalling
 ----
