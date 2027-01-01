@@ -77,7 +77,7 @@ teardown() {
     assert_failure
 }
 
-@test "Direct shortcuts use configured keys in Bash and zsh, including digits and punctuation" {
+@test "Direct shortcuts use configured keys in Bash and Zsh, including digits and punctuation" {
     local bookmarks="$XDG_DATA_HOME/shunpo/.shunpo_bookmarks"
     mkdir -p "$HOME/first" "$HOME/second/child"
     printf 'SHUNPO_SELECTION_KEYS="9;asdfghjk"\n' >"$XDG_CONFIG_HOME/shunpo/config"

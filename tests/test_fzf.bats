@@ -58,6 +58,7 @@ enable_search() {
 
 @test "fzf is opt-in and a detected executable is not run without confirmation" {
     printf '\nbash\n\n' | ./install.sh
+    printf '\nbash\ny\n\n\n' | ./install.sh
     printf '\nbash\ny\nn\n\n' | ./install.sh
     printf '\nbash\ny\n' | ./install.sh
     refute [ -e "$HOME/calls" ]
@@ -71,6 +72,25 @@ enable_search() {
     assert_equal "$PWD" "$HOME/first"
 }
 
+@test "a stray keystroke before the fzf prompt declines the detected binary without consuming the custom path" {
+    cp "$HOME/bin/fzf" "$HOME/my picker"
+    for answer in 'n' '\n' ' n ' '\y'; do
+        run ./install.sh <<EOF_INPUT
+
+bash
+y
+$answer
+$HOME/my picker
+EOF_INPUT
+        assert_success
+        refute_output --partial 'Please answer y or n'
+        refute grep -Fq "$HOME/bin/fzf " "$HOME/calls"
+        source "$config"
+        assert_equal "$SHUNPO_FZF_PATH" "$HOME/my picker"
+        printf '\nbash\ny\ny\n' | ./install.sh
+    done
+}
+
 @test "a confirmed binary is tested, kept across reinstall, and can be disabled" {
     enable_search
     assert grep -Fx "$HOME/bin/fzf --version" "$HOME/calls"
@@ -80,8 +100,27 @@ enable_search() {
     printf '\nboth\n\n' | ./install.sh
     assert cmp "$config" "$HOME/before"
     printf '\nboth\nn\n' | ./install.sh
+    assert cmp "$config" "$HOME/before"
+    printf '\nboth\ny\ny\n' | ./install.sh
     refute grep -q '^SHUNPO_FZF_PATH=' "$config"
     assert grep -Fx 'SHUNPO_ASCII_HEADERS=1' "$config"
+}
+
+@test "all fzf prompts default to no, including when changing a saved path" {
+    run ./install.sh <<<$'\nboth\ny\n\n'
+    assert_success
+    assert_output --partial 'Enable optional fzf search? [y/N]'
+    assert_output --partial 'Use and test this executable? [y/N]'
+    refute [ -e "$HOME/calls" ]
+    enable_search
+    cp "$config" "$HOME/before"
+    cp "$HOME/calls" "$HOME/install-calls"
+    run ./install.sh <<<$'\nboth\ny\n\n\n'
+    assert_success
+    assert_output --partial 'Change your existing fzf settings? [y/N]'
+    assert_output --partial 'Disable fzf search? [y/N]'
+    assert cmp "$config" "$HOME/before"
+    assert cmp "$HOME/calls" "$HOME/install-calls"
 }
 
 @test "custom path is quoted literally and failed checks can be retried" {
@@ -130,7 +169,7 @@ EOF_INPUT
     assert_equal "$SHUNPO_FZF_PATH" "$HOME/picker"
 }
 
-@test "without fzf, users can skip setup and run every command in Bash and zsh" {
+@test "without fzf, users can skip setup and run every command in Bash and Zsh" {
     without_fzf
     run env PATH="$HOME/tools" ./install.sh <<<$'\nboth\ny\n'
     assert_success
@@ -214,7 +253,7 @@ check_search_failure() {
     check_search_failure 'fzf search failed'
 }
 
-@test "sg -f and sr -f select exact bookmarks in Bash and zsh" {
+@test "sg -f and sr -f select exact bookmarks in Bash and Zsh" {
     enable_search
     export FZF_DEFAULT_OPTS=--multi FZF_DEFAULT_OPTS_FILE="$HOME/unrelated"
     for shell in /bin/bash zsh; do
@@ -335,7 +374,7 @@ PY
     refute [ -e "$HOME/candidates" ]
 }
 
-@test "Enter visits or removes the top ranked bookmark in Bash and zsh" {
+@test "Enter visits or removes the top ranked bookmark in Bash and Zsh" {
     enable_search
     printf '%s\n' "$HOME/second child" "$HOME/first" >"$HOME/ranked"
     for shell in /bin/bash zsh; do
@@ -371,7 +410,7 @@ PY
     assert_equal "$PWD" "$HOME/match 11"
 }
 
-@test "arrows stop at the ends and Tab cycles without rerunning fzf in Bash and zsh" {
+@test "arrows stop at the ends and Tab cycles without rerunning fzf in Bash and Zsh" {
     enable_search
     printf '%s\n' "$HOME/second child" "$HOME/first" >"$HOME/ranked"
     for shell in /bin/bash zsh; do
@@ -498,7 +537,7 @@ PY
     assert cmp "$bookmarks" "$HOME/before"
 }
 
-@test "sj and sd search directory names directly and via slash in Bash and zsh" {
+@test "sj and sd search directory names directly and via slash in Bash and Zsh" {
     enable_search
     mkdir -p "$HOME/Work Space/Nested/first" "$HOME/Work Space/second"
     for shell in /bin/bash zsh; do

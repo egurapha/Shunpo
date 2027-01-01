@@ -6,7 +6,7 @@ load bats/lang.sh
 load bats/output.sh
 
 setup() {
-    command -v zsh >/dev/null || skip "zsh is required for integration tests"
+    command -v zsh >/dev/null || skip "Zsh is required for integration tests"
     # Bookmarks use realpath (on macOS /var is a symlink to /private/var).
     HOME="$(realpath "$BATS_TEST_TMPDIR")/home"
     export HOME
@@ -22,7 +22,25 @@ setup() {
     cursor=$'\033[1;1R'
 }
 
-@test "zsh is the default for zsh users and loads automatically at startup" {
+@test "the success message shows only the chosen shells before the shunpo command" {
+    local shell expected
+    for shell in bash zsh both; do
+        run ./install.sh <<<$'\n'"$shell"$'\nn'
+        assert_success
+        expected=$'Shunpo installed successfully!\n\nOpen a new terminal or run the command below for your shell.\n'
+        if [[ $shell != zsh ]]; then
+            expected+="$(printf '  Bash  source %q' "$HOME/.bashrc")"$'\n'
+        fi
+        if [[ $shell != bash ]]; then
+            expected+="$(printf '  Zsh   source %q' "$ZDOTDIR/.zshrc")"$'\n'
+        fi
+        expected+=$'\nRun the "shunpo" command anytime for a quick reference.'
+        assert_output --partial "$expected"
+        refute_output --partial $'\033'
+    done
+}
+
+@test "Zsh is the default for Zsh users and loads automatically at startup" {
     printf '\n\n' | ./install.sh
     refute [ -e "$HOME/.bashrc" ]
     assert [ -f "$ZDOTDIR/.zshrc" ]
@@ -52,7 +70,7 @@ setup() {
     assert_equal "$(cat "$ZDOTDIR/.zshrc")" 'setopt extendedglob'
 }
 
-@test "zsh-only install supports a custom path and uninstall without sourcing .zshrc" {
+@test "Zsh-only install supports a custom path and uninstall without sourcing .zshrc" {
     printf 'return 9\n' >"$HOME/.bashrc"
     printf 'exit 7\n' >"$ZDOTDIR/.zshrc"
     printf '%s\ninvalid\nzsh\n' "$HOME/my shunpo" | ./install.sh
@@ -65,7 +83,7 @@ setup() {
     assert_equal "$(cat "$ZDOTDIR/.zshrc")" 'exit 7'
 }
 
-@test "Bash-only installation leaves zsh untouched" {
+@test "Bash-only installation leaves Zsh untouched" {
     printf '\nbash\n' | ./install.sh
     assert [ -f "$HOME/.bashrc" ]
     refute [ -e "$ZDOTDIR/.zshrc" ]
@@ -90,7 +108,7 @@ setup() {
     refute [ -s "$ZDOTDIR/.zshrc" ]
 }
 
-@test "zsh can add, list, visit, remove, and clear bookmarks" {
+@test "Zsh can add, list, visit, remove, and clear bookmarks" {
     printf '\n2\n' | ./install.sh
     run zsh -fc '
         source "$ZDOTDIR/.zshrc" || exit 1
@@ -105,7 +123,7 @@ setup() {
     refute [ -e "$bookmarks" ]
 }
 
-@test "zsh supports interactive parent, child, back, and Enter with default keys" {
+@test "Zsh supports interactive parent, child, back, and Enter with default keys" {
     printf '\nzsh\n' | ./install.sh
     run zsh -fc '
         source "$ZDOTDIR/.zshrc" && cd "$HOME/parent/second" || exit 1
@@ -118,7 +136,7 @@ setup() {
     assert_output --partial $'Selected Path: \033[38;5;245m~/parent/\033[0m\033[1m\033[37mfirst child\033[0m'
 }
 
-@test "failed and cancelled navigation leaves zsh in the original directory" {
+@test "failed and cancelled navigation leaves Zsh in the original directory" {
     printf '\nzsh\n' | ./install.sh
     printf '%s\n' "$HOME" "$HOME/missing" >"$bookmarks"
     run zsh -fc '
@@ -137,7 +155,7 @@ setup() {
     assert_output --partial 'Invalid Parent Selection'
 }
 
-@test "zsh bookmark pagination passes the selection back to the caller" {
+@test "Zsh bookmark pagination passes the selection back to the caller" {
     unset ZDOTDIR
     printf '\nzsh\n' | ./install.sh
     for i in {0..10}; do

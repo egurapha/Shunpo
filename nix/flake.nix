@@ -74,8 +74,9 @@ INIT_EOF
           # Answer the cursor queries for sl, sg, and both levels of sd.
           cursor=$'\033[1;1R'
           for shell in ${pkgs.bash}/bin/bash ${pkgs.zsh}/bin/zsh; do
-            echo "Testing $shell"
-            export HOME="$TMPDIR/$(basename "$shell")"
+            shell_name=$(basename "$shell")
+            echo "Testing ''${shell_name^} ($shell)"
+            export HOME="$TMPDIR/$shell_name"
             mkdir -p "$HOME/parent/first child"
             "$shell" -c '
               source "$init" &&
@@ -89,7 +90,7 @@ INIT_EOF
               cat menu.log
               exit 1
             }
-            echo "All eight commands passed in $(basename "$shell")"
+            echo "All eight commands passed in ''${shell_name^}"
           done
           touch "$out"
         '';

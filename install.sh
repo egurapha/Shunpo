@@ -15,29 +15,19 @@ verify_fzf() {
 }
 
 configure_fzf() {
-    local config="$CONFIG_DIR/config" answer binary='' detected tmp
-    local prompt="Enable optional fzf search for sg, sr, sj, and sd? [y/N] "
+    local config="$CONFIG_DIR/config" binary='' detected tmp disable=no
     if grep -q '^SHUNPO_FZF_PATH=' "$config"; then
-        prompt="fzf is configured. Change the binary (y), disable (n), or keep it [Enter]? "
+        ask_yes_no 'Change your existing fzf settings?' || return 0
+        if ask_yes_no 'Disable fzf search?'; then
+            disable=yes
+        fi
+    else
+        ask_yes_no 'Enable optional fzf search?' || return 0
     fi
-    while true; do
-        read -r -p "$prompt" answer || return 0
-        case "$answer" in
-            '') return 0 ;;
-            [Nn] | [Nn][Oo])
-                grep -q '^SHUNPO_FZF_PATH=' "$config" || return 0
-                break
-                ;;
-            [Yy] | [Yy][Ee][Ss]) break ;;
-        esac
-    done
 
-    if [[ $answer == [Yy]* ]]; then
-        if detected=$(type -P fzf); then
-            read -r -p "Found $detected. Use and test this executable? [Y/n] " answer || return 0
-            case "$answer" in
-                '' | [Yy] | [Yy][Ee][Ss]) binary="$detected" ;;
-            esac
+    if [[ $disable == no ]]; then
+        if detected=$(type -P fzf) && ask_yes_no "Found $detected. Use and test this executable?" --decline-on-invalid; then
+            binary="$detected"
         fi
         while true; do
             if [[ -z $binary ]]; then
@@ -75,18 +65,18 @@ case "$INSTALL_DIR" in
     \~/*) INSTALL_DIR="$HOME/${INSTALL_DIR#*/}" ;;
 esac
 
-default_shell=bash
+default_shell=Bash
 if [[ ${SHELL##*/} == zsh ]]; then
-    default_shell=zsh
+    default_shell=Zsh
 fi
 while true; do
-    read -r -p "Install for 1) Bash, 2) zsh, or 3) both [default: $default_shell]: " choice || :
+    read -r -p "Install for 1) Bash, 2) Zsh, or 3) both [default: $default_shell]: " choice || :
     case "${choice:-$default_shell}" in
         1 | bash | Bash) shells=bash ;;
         2 | zsh | Zsh) shells=zsh ;;
         3 | both | Both) shells=both ;;
         *)
-            printf 'Please enter bash, zsh, or both.\n' >&2
+            printf 'Please enter Bash, Zsh, or both.\n' >&2
             continue
             ;;
     esac
@@ -111,7 +101,6 @@ configure_fzf
 
 if [[ $shells == bash || $shells == both ]]; then
     update_startup "$BASHRC" install
-    printf 'Bash: source %q\n' "$BASHRC"
 elif [[ $INSTALL_DIR != "$PREVIOUS_DIR" ]]; then
     # Keep existing integrations on the same copy without enabling new ones.
     update_startup "$BASHRC" relocate
@@ -122,10 +111,22 @@ if [[ $shells == zsh || $shells == both ]]; then
     fi
     update_startup "$ZSHRC" install
     PREVIOUS_ZSHRC="$ZSHRC"
-    printf 'zsh: source %q\n' "$ZSHRC"
 elif [[ $INSTALL_DIR != "$PREVIOUS_DIR" && -n $PREVIOUS_ZSHRC ]]; then
     update_startup "$PREVIOUS_ZSHRC" relocate
 fi
 printf '%s\n' "$INSTALL_DIR" "$PREVIOUS_ZSHRC" >"$DATA_DIR/.install_dir"
-printf 'Installed Shunpo. Run the matching command above or open a new terminal.\n'
-printf 'Type shunpo for a quick reference.\n'
+
+if [[ -t 1 && ${TERM:-dumb} != dumb && -z ${NO_COLOR:-} ]]; then
+    source "$ROOT/src/colors.sh"
+else
+    SHUNPO_GREEN='' SHUNPO_ORANGE='' SHUNPO_RESET=''
+fi
+printf '\n%sShunpo installed successfully!%s\n\n' "$SHUNPO_GREEN" "$SHUNPO_RESET"
+printf 'Open a new terminal or run the command below for your shell.\n'
+if [[ $shells == bash || $shells == both ]]; then
+    printf '  Bash  source %q\n' "$BASHRC"
+fi
+if [[ $shells == zsh || $shells == both ]]; then
+    printf '  Zsh   source %q\n' "$ZSHRC"
+fi
+printf '\nRun the "%sshunpo%s" command anytime for a quick reference.\n' "$SHUNPO_ORANGE" "$SHUNPO_RESET"

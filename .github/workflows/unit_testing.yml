@@ -19,7 +19,7 @@ jobs:
       - name: Set TERM environment variable
         run: echo "TERM=xterm-256color" >> $GITHUB_ENV
 
-      - name: Install Bats and zsh.
+      - name: Install Bats and Zsh.
         run: sudo apt update && sudo apt install -y bats zsh
 
       - name: Run Unit Tests.

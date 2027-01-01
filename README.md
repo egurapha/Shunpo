@@ -18,18 +18,18 @@ If you frequently need to use commands like `cd`, `pushd`, or `popd`, Shunpo is 
 
 Requirements
 ----
-Shunpo works in Bash and zsh. Both require Bash 3.2 or newer. [fzf](https://github.com/junegunn/fzf) is optional.
+Shunpo works in Bash and Zsh. Both require Bash 3.2 or newer. [fzf](https://github.com/junegunn/fzf) is optional.
 
 Installation
 ----
-Run `./install.sh` and choose the installation directory. Select **Bash**, **zsh**, or **both**. Press Enter to use your login shell. Both shells share bookmarks and selection keys.
+Run `./install.sh` and choose the installation directory. Select **Bash**, **Zsh**, or **both**. Press Enter to use your login shell. At any `[y/N]` prompt, Enter means **No**. Both shells share bookmarks and selection keys.
 
 Open a new terminal or run the command for your shell.
 
 | Shell | Reload command |
 | --- | --- |
 | Bash | `source ~/.bashrc` |
-| zsh | `source "${ZDOTDIR:-$HOME}/.zshrc"` |
+| Zsh | `source "${ZDOTDIR:-$HOME}/.zshrc"` |
 
 To add another shell later, rerun `./install.sh` and choose **both**. Your bookmarks and settings are preserved. See the [Nix instructions](nix/NixREADME.md) for Nix installs.
 
@@ -80,5 +80,5 @@ Run `./uninstall.sh` to remove Shunpo from both shells. This also deletes your b
 
 Testing
 ----
-Install [Bats](https://github.com/bats-core/bats-core) and zsh, then run `bats tests/` for both suites. To run only the zsh integration tests, use `bats tests/test_zsh.bats`.
+Install [Bats](https://github.com/bats-core/bats-core) and Zsh, then run `bats tests/` for both suites. To run only the Zsh integration tests, use `bats tests/test_zsh.bats`.
 

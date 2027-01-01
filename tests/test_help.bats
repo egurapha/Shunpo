@@ -16,7 +16,7 @@ setup() {
     config="$XDG_CONFIG_HOME/shunpo/config"
 }
 
-@test "shunpo gives a compact plain-text reference in Bash and zsh" {
+@test "shunpo gives a compact plain-text reference in Bash and Zsh" {
     export LC_ALL=C.UTF-8
     for shell in /bin/bash zsh; do
         command -v "$shell" >/dev/null || continue
