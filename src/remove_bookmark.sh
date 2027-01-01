@@ -18,7 +18,7 @@ if ! shunpo_assert_bookmarks_exist; then
     exit 1
 fi
 
-shunpo_interact_bookmarks "Remove Bookmarks" $1
+shunpo_interact_bookmarks "Remove" $1
 
 # Handle case where bookmark is not set. Corresponds to return code 2.
 if [ $? -eq 2 ]; then

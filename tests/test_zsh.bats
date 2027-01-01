@@ -15,7 +15,7 @@ setup() {
     export XDG_DATA_HOME="$HOME/.local/share"
     SHELL="$(command -v zsh)"
     export SHELL
-    export TERM=xterm-256color
+    export LC_ALL=C.UTF-8 TERM=xterm-256color
     unset SHUNPO_DIR
     mkdir -p "$ZDOTDIR" "$HOME/parent/first child" "$HOME/parent/second"
     bookmarks="$XDG_DATA_HOME/shunpo/.shunpo_bookmarks"
@@ -43,8 +43,9 @@ setup() {
     assert_equal "$(grep -c shunpo_cmd "$ZDOTDIR/.zshrc")" 1
     run zsh -fc 'source "$ZDOTDIR/.zshrc" && sg && [[ $PWD == "$HOME/parent/first child" ]]' <<<"${cursor}a"
     assert_success
-    assert_output --partial 'Go To Bookmark'
-    assert_output --partial 'Changed to:'
+    assert_output --partial 'Shunpo «Go»'
+    assert_output --partial $'\033[38;5;208ma\033[0m] '
+    assert_output --partial $'Changed to:\033[0m '"$HOME/parent/first child"
     refute_output --partial -- '-e '
     ./uninstall.sh
     assert_equal "$(cat "$HOME/.bashrc")" 'export USER_SETTING=kept'
@@ -81,7 +82,7 @@ setup() {
         sr 0 && sg 0 && [[ $PWD == "$HOME/parent" ]] && sc
     ' <<<"${cursor}0"
     assert_success
-    assert_output --partial 'List Bookmarks'
+    assert_output --partial 'Shunpo «Bookmarks»'
     assert_output --partial 'Removed bookmark'
     assert_output --partial 'Cleared Bookmarks'
     refute [ -e "$bookmarks" ]
@@ -96,8 +97,9 @@ setup() {
         sd && [[ $PWD == "$HOME/parent/first child" ]]
     ' <<<"${cursor}s${cursor}s${cursor}b${cursor}a${cursor}"
     assert_success
-    assert_output --partial 'Jump to Parent'
-    assert_output --partial 'Jump to Child'
+    assert_output --partial 'Shunpo «Jump»'
+    assert_output --partial 'Shunpo «Dive»'
+    assert_output --partial $'Selected Path: \033[38;5;245m~/parent/\033[0m\033[1m\033[37mfirst child\033[0m'
 }
 
 @test "failed and cancelled navigation leaves zsh in the original directory" {

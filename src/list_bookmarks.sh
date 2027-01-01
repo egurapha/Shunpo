@@ -17,5 +17,5 @@ if ! shunpo_assert_bookmarks_exist; then
     exit 1
 fi
 
-shunpo_interact_bookmarks "List Bookmarks"
+shunpo_interact_bookmarks "Bookmarks"
 shunpo_cleanup

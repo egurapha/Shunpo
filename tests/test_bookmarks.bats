@@ -9,6 +9,7 @@ load bats/output.sh
 setup() {
     echo "Setting Up Test."
     setup_env
+    export LC_ALL=C.UTF-8 TERM=xterm-256color
     printf '\n' | ./install.sh
     working_dir=$(pwd)
     source ${SHUNPO_TEST_DIR}/home/.bashrc
@@ -78,8 +79,39 @@ teardown() {
     run /bin/bash --posix -O xpg_echo -c 'source "$SHUNPO_DIR/shunpo_cmd" && sg && [[ $PWD == "$HOME" ]]' <<<$'\033[1;1R0'
     assert_success
     refute_output --partial -- '-e '
-    assert_output --partial $'\033[36mShunpo <Go To Bookmark>\033[0m'
-    assert_output --partial $'0\033[0m] '"$HOME"
+    assert_output --partial $'\033[36mShunpo «Go»\033[0m'
+    assert_output --partial $'0\033[0m] \033[1m\033[37m~\033[0m'
+    assert_output --partial $'Changed to:\033[0m '"$HOME"
+}
+
+@test "Bookmark menus shorten only home paths and highlight the final component." {
+    local file="$SHUNPO_DIR/.shunpo_bookmarks"
+    printf '%s\n' "$HOME/Projects/work/My App" "$HOME-other/Projects/My App" / >"$file"
+    run sl <<<$'\033[1;1R0'
+    assert_success
+    assert_output --partial 'Shunpo «Bookmarks»'
+    assert_output --partial $'\033[38;5;245m~/Projects/work/\033[0m\033[1m\033[37mMy App\033[0m'
+    assert_output --partial "$HOME-other/Projects/"
+    assert_output --partial $'\033[1m\033[37m/\033[0m'
+    refute_output --partial '[1 / 1]'
+
+    run sr <<<$'\033[1;1R0'
+    assert_success
+    assert_output --partial 'Shunpo «Remove»'
+    assert_output --partial $'Removed bookmark:\033[0m '"$HOME/Projects/work/My App"
+    assert_equal "$(head -n 1 "$file")" "$HOME-other/Projects/My App"
+}
+
+@test "Headers fall back to single angle brackets for non-UTF-8 locales and ASCII settings." {
+    printf '%s\n' "$HOME" >"$SHUNPO_DIR/.shunpo_bookmarks"
+    run env LC_ALL=C "$SHUNPO_DIR/scripts/list_bookmarks.sh" <<<$'\033[1;1R0'
+    assert_success
+    assert_output --partial 'Shunpo <Bookmarks>'
+
+    printf 'SHUNPO_ASCII_HEADERS=1\n' >>"$XDG_CONFIG_HOME/shunpo/config"
+    run sg <<<$'\033[1;1R0'
+    assert_success
+    assert_output --partial 'Shunpo <Go>'
 }
 
 @test "Test Remove Bookmark." {

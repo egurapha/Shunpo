@@ -21,7 +21,7 @@ if ! shunpo_assert_bookmarks_exist; then
     return 1
 fi
 
-shunpo_interact_bookmarks "Go To Bookmark" "$1"
+shunpo_interact_bookmarks "Go" "$1"
 
 # Handle case where bookmark is not set.
 if [ $? -eq 2 ]; then
